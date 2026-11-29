@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.1.3
+// @version      2.1.4
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.1.3';
+  const VERSION = '2.1.4';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -5085,18 +5085,37 @@ function gcrMain() {
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ui.toast(L('Info copiat ✓ – lipește-l în chat.', 'Info copied ✓ – paste it in the chat.'))).catch(() => { console.log(txt); ui.toast(L('Info scris în consolă (F12).', 'Info written to the console (F12).')); });
   }
   async function currentLiveryImages() {
-    const id = acKey(), s = id && LIV.sel[id]; if (!s) return null;
-    if (s.type === 'community') return s.images;
-    if (s.type === 'mine') { const v = await idbGet('livery:' + id); return v && v.images; }
-    return null;
+    const id = acKey(), s = id && LIV.sel[id]; let r = null;
+    if (s && s.type === 'community') r = s.images;
+    else if (s && s.type === 'mine') { const v = await idbGet('livery:' + id); r = v && v.images; }
+    LIV.cur = r ? { id, images: r } : null;
+    return r;
   }
+  // GeoFS își pune propria livrea (inclusiv cu întârziere, după încărcarea imaginii de pe server):
+  // dacă jucătorul are o livrea aleasă, înlocuim imaginea cerută de GeoFS cu a noastră, ca să nu se suprascrie.
+  try {
+    const A = geofs.api;
+    if (A && A.changeModelTexture && !A.changeModelTexture.__gcr) {
+      const origCMT = A.changeModelTexture;
+      A.changeModelTexture = function (model, url, t) {
+        try {
+          const c = LIV.cur;
+          if (c && c.id === acKey() && t && t.filename && c.images[t.filename] && url !== c.images[t.filename] &&
+              liveryAllParts().some((pt) => pt['3dmodel'] && pt['3dmodel']._model === model)) url = c.images[t.filename];
+        } catch (e) { /* */ }
+        return origCMT.call(this, model, url, t);
+      };
+      A.changeModelTexture.__gcr = true;
+    }
+  } catch (e) { /* */ }
+  currentLiveryImages().catch(() => {});
   async function reapplyLivery() {
     if (LIV.applying) return; LIV.applying = true;
     try { const imgs = await currentLiveryImages(); if (imgs) applyLiveryImages(imgs, true); } finally { LIV.applying = false; }
   }
   function restoreLivery() {
     const ac = sim.ac(), id = acKey(); if (!ac || !id) return;
-    delete LIV.sel[id]; store.set('geofsCopilotRO.livery', LIV.sel);
+    delete LIV.sel[id]; store.set('geofsCopilotRO.livery', LIV.sel); LIV.cur = null;
     try {
       if (ac.liveryId) { ac.loadLivery(ac.liveryId); ui.toast(L('Livreaua originală a fost restaurată.', 'The original livery has been restored.')); }
       else if (sim.onGround()) { ac.change(id, null, true); ui.toast(L('Livreaua originală a fost restaurată.', 'The original livery has been restored.')); }
@@ -5158,7 +5177,7 @@ function gcrMain() {
     const id = acKey(); const cur = (await idbGet('livery:' + id)) || { images: {} };
     cur.images[t.filename] = data; cur.t = Date.now();
     await idbSet('livery:' + id, cur);
-    LIV.sel[id] = { type: 'mine', name: L('Livreaua mea', 'My livery') }; store.set('geofsCopilotRO.livery', LIV.sel);
+    LIV.sel[id] = { type: 'mine', name: L('Livreaua mea', 'My livery') }; store.set('geofsCopilotRO.livery', LIV.sel); LIV.cur = { id, images: cur.images };
     applyLiveryImages(cur.images);
     ui.toast(L('🎨 Livreaua ta a fost aplicată și salvată pentru acest avion.', '🎨 Your livery is applied and saved for this aircraft.'), 7000);
     ui.renderLivery && ui.renderLivery();
@@ -5173,7 +5192,7 @@ function gcrMain() {
     const images = {}; Object.entries(lv.textures || {}).forEach(([fn, path]) => { images[fn] = /^https?:/.test(path) ? path : base + path; });
     const n = applyLiveryImages(images);
     if (!n) { ui.toast(L('Livreaua nu se potrivește cu acest avion.', 'This livery does not match this aircraft.')); return; }
-    LIV.sel[acKey()] = { type: 'community', name: lv.name, images }; store.set('geofsCopilotRO.livery', LIV.sel);
+    LIV.sel[acKey()] = { type: 'community', name: lv.name, images }; store.set('geofsCopilotRO.livery', LIV.sel); LIV.cur = { id: acKey(), images };
     ui.toast(L(`🎨 Livreaua „${lv.name}” a fost aplicată.`, `🎨 Livery “${lv.name}” applied.`), 6000);
     ui.renderLivery && ui.renderLivery();
   }

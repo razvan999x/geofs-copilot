@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.4
+- Fixed: after reloading the page, GeoFS could paint its own livery over yours (only the nose kept your colours).
+- New community livery: GeoFS Copilot Black & Gold for the Airbus A350.
+
 ## 2.1.3
 - Fixed: livery templates read from the graphics card were saved upside down.
 - New community livery: GeoFS Copilot gloss black for the Airbus A350.
