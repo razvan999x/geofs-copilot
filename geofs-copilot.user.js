@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.1.1
+// @version      2.1.2
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.1.1';
+  const VERSION = '2.1.2';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -5038,6 +5038,15 @@ function gcrMain() {
   /** Aplică imaginile (URL sau data:) pe texturile cu același nume de fișier, pe toate modelele avionului
    *  (exterior, cabină și alte părți cu texturi), după ce fiecare model e gata – ca GeoFS însuși. */
   const LIV_DONE = new WeakMap();
+  function gltfOf(m) { try { return m.gltf || (m._gltf && (m._gltf.gltf || m._gltf)) || (m._loader && m._loader._gltfJson) || null; } catch (e) { return null; } }
+  function sameImageTextures(m, idx) {
+    try {
+      const g = gltfOf(m), tx = g && g.textures; if (!tx || !tx[idx]) return [idx];
+      const src = tx[idx].source, out = [];
+      Object.keys(tx).forEach((k) => { if (tx[k] && tx[k].source === src && m._rendererResources.textures[k]) out.push(isNaN(+k) ? k : +k); });
+      return out.length ? out : [idx];
+    } catch (e) { return [idx]; }
+  }
   function liveryAllParts() {
     const ac = sim.ac(); if (!ac || !ac.parts) return [];
     return Object.values(ac.parts).filter((pt) => pt && pt['3dmodel'] && Array.isArray(pt.textures) && pt.textures.length);
@@ -5050,15 +5059,28 @@ function gcrMain() {
       const sig = ts.map((t) => images[t.filename].slice(0, 120)).join('|');
       if (onlyNew && LIV_DONE.get(mdl) === sig) return;
       n += ts.length;
-      const go = () => ts.forEach((t) => { try { mdl.changeTexture(images[t.filename], t); } catch (e) { console.warn('[GeoFS Copilot] livery', e); } });
+      const go = () => ts.forEach((t) => {
+        // același fișier-imagine poate fi folosit de mai multe texturi din model (ex. nas + fuselaj): le schimbăm pe toate
+        const idxs = geofs.version >= 4 ? [t.index] : sameImageTextures(mdl._model, t.index || 0);
+        idxs.forEach((j) => { try { mdl.changeTexture(images[t.filename], j === t.index ? t : Object.assign({}, t, { index: j })); } catch (e) { console.warn('[GeoFS Copilot] livery', e); } });
+      });
       try { (mdl.getReadyPromise ? mdl.getReadyPromise() : Promise.resolve()).then(() => { go(); LIV_DONE.set(mdl, sig); }); } catch (e) { go(); }
     });
     return n;
   }
+  function texInfo(m) {
+    try {
+      const rr = m && m._rendererResources && m._rendererResources.textures, g = gltfOf(m);
+      const t = rr ? Object.keys(rr).map((k) => [k, rr[k] && rr[k].width, rr[k] && rr[k].height, g && g.textures && g.textures[k] ? g.textures[k].source : null]) : null;
+      const im = g && g.images ? Object.keys(g.images).map((k) => [k, String(g.images[k].name || g.images[k].uri || g.images[k].bufferView || '').slice(0, 40)]) : null;
+      const mats = g && g.materials ? Object.keys(g.materials).length : null;
+      return { t, im, mats };
+    } catch (e) { return String(e).slice(0, 80); }
+  }
   function liveryDebug() {
     const ac = sim.ac(); if (!ac) return;
     const info = { v: VERSION, gv: geofs.version, id: acKey(), livery: ac.liveryId, cam: geofs.camera && geofs.camera.currentModeName, sel: LIV.sel[acKey()] && LIV.sel[acKey()].type,
-      parts: Object.entries(ac.parts || {}).filter(([, pt]) => pt && (pt.textures || pt['3dmodel'])).map(([k, pt]) => ({ k, model: !!pt['3dmodel'], vis: pt['3dmodel'] && pt['3dmodel']._model ? pt['3dmodel']._model.show : null, tex: (pt.textures || []).map((t) => ({ f: t.filename, i: t.index, n: t.node })) })) };
+      parts: Object.entries(ac.parts || {}).filter(([, pt]) => pt && (pt.textures || pt['3dmodel'])).map(([k, pt]) => ({ k, model: !!pt['3dmodel'], vis: pt['3dmodel'] && pt['3dmodel']._model ? pt['3dmodel']._model.show : null, tex: (pt.textures || []).map((t) => ({ f: t.filename, i: t.index, n: t.node })), gl: texInfo(pt['3dmodel'] && pt['3dmodel']._model) })) };
     const txt = JSON.stringify(info);
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ui.toast(L('Info copiat ✓ – lipește-l în chat.', 'Info copied ✓ – paste it in the chat.'))).catch(() => { console.log(txt); ui.toast(L('Info scris în consolă (F12).', 'Info written to the console (F12).')); });
   }

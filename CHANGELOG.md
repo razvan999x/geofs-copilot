@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2
+- Liveries now also repaint every other texture in the 3D model that uses the same image (e.g. nose and fuselage).
+- Texture info for troubleshooting now lists the model's textures and sizes.
+
 ## 2.1.1
 - Liveries are now applied to every part of the aircraft that has textures, after each 3D model has finished loading (fixes a livery that only showed on the nose).
 - New “copy technical texture info” link in the Livery section, for troubleshooting.
