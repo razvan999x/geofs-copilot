@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+- Liveries are now applied to every part of the aircraft that has textures, after each 3D model has finished loading (fixes a livery that only showed on the nose).
+- New “copy technical texture info” link in the Livery section, for troubleshooting.
+
 ## 2.1.0
 - **Liveries:** new 🎨 Livery section in the Aircraft tab. Apply official GeoFS Copilot liveries, or make your own: download the template of the aircraft you are flying, paint over it, upload it – it is saved per aircraft and re-applied automatically (outside and cockpit views). Only you see your own livery.
 
