@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.1.0
+- **Liveries:** new 🎨 Livery section in the Aircraft tab. Apply official GeoFS Copilot liveries, or make your own: download the template of the aircraft you are flying, paint over it, upload it – it is saved per aircraft and re-applied automatically (outside and cockpit views). Only you see your own livery.
+
 ## 2.0.0
 - **Monthly seasons and leagues:** XP earned this month puts you in a league (Bronze, Silver, Gold, Platinum, Diamond). The top 3 of each month earn the season badge. Your season card is in the Career tab; the website has a *This month* leaderboard.
 - **Pilot of the week** on the website home page.
