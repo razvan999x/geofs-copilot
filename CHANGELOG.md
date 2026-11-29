@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.4
+- Fix: airports whose runways have no position in the public OurAirports database (for example Mt Fuji Shizuoka, RJNS) were invisible to the plugin, so landings there were not recognised and missions and events could not be completed. Their runways now come from GeoFS's own runway database (2,700+ runways); for the remaining large and medium airports the runway is estimated from the airport position. The airport database is downloaded again once.
+- Players can now receive money bonuses from the administrator (for example a corrected event bonus).
+
 ## 1.9.3
 - Admin tab: the profile note now shows whether the admin profile is hidden or visible.
 

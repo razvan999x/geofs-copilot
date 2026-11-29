@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      1.9.3
+// @version      1.9.4
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '1.9.3';
+  const VERSION = '1.9.4';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -161,7 +161,7 @@ function gcrMain() {
    *  BAZA DE DATE PISTE (OurAirports, domeniu public)
    * ===================================================================== */
   const AIRPORTS_URL = 'https://davidmegginson.github.io/ourairports-data/airports.csv';
-  const CACHE_VER = 3;
+  const CACHE_VER = 4; // 4: piste completate din GeoFS când OurAirports nu are coordonate
   const DB = { loaded: false, loading: false, airports: new Map(), info: new Map(), search: [], error: null };
 
   function splitCSV(line) {
@@ -198,14 +198,19 @@ function gcrMain() {
       le: ['le_ident', 'le_latitude_deg', 'le_longitude_deg', 'le_elevation_ft', 'le_heading_degT', 'le_displaced_threshold_ft'].map(ix),
       he: ['he_ident', 'he_latitude_deg', 'he_longitude_deg', 'he_elevation_ft', 'he_heading_degT', 'he_displaced_threshold_ft'].map(ix),
     };
-    const map = new Map();
+    const map = new Map(), noCoords = new Map();
     for (let i = 1; i < lines.length; i++) {
       if (!lines[i]) continue;
       const f = splitCSV(lines[i]);
       if (f[I.closed] === '1') continue;
       const e1 = I.le.map((k) => f[k]), e2 = I.he.map((k) => f[k]);
       const lat1 = parseFloat(e1[1]), lon1 = parseFloat(e1[2]), lat2 = parseFloat(e2[1]), lon2 = parseFloat(e2[2]);
-      if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2)) continue; // fără coordonate nu putem trasa apropierea
+      if (isNaN(lat1) || isNaN(lon1) || isNaN(lat2) || isNaN(lon2)) { // fără coordonate: le completăm mai târziu (GeoFS / aproximativ)
+        const apt = (f[I.apt] || '').toUpperCase(); if (!apt) continue;
+        if (!noCoords.has(apt)) noCoords.set(apt, []);
+        noCoords.get(apt).push({ le: e1[0], he: e2[0], leHdg: parseFloat(e1[4]), lenFt: parseFloat(f[I.len]) || 0, widFt: parseFloat(f[I.wid]) || 150, surface: f[I.surf] || '', elevFt: parseFloat(e1[3]) || parseFloat(e2[3]) || 0 });
+        continue;
+      }
       const lenFt = parseFloat(f[I.len]) || distM(lat1, lon1, lat2, lon2) / FT;
       const apt = f[I.apt].toUpperCase();
       const mk = (e, oLat, oLon, lat, lon, eo) => {
@@ -221,7 +226,62 @@ function gcrMain() {
       if (!map.has(apt)) map.set(apt, []);
       map.get(apt).push(mk(e1, lat2, lon2, lat1, lon1, e2), mk(e2, lat1, lon1, lat2, lon2, e1));
     }
+    map.noCoords = noCoords;
     return map;
+  }
+
+  const identOf = (h) => { const n = Math.round(norm360(h) / 10) % 36 || 36; return String(n).padStart(2, '0'); };
+  /** Perechea de capete de pistă pornind de la un prag, un cap și o lungime. */
+  function runwayPair(apt, lat, lon, hdg, lenFt, o) {
+    const lenM = lenFt * FT, [lat2, lon2] = destPoint(lat, lon, hdg, lenM), h2 = norm360(hdg + 180);
+    const base = { apt, lenFt, ldaFt: lenFt, dispFt: 0, widFt: o.widFt || 150, surface: o.surface || '', elevFt: o.elevFt || 0, src: o.src, approx: !!o.approx };
+    return [Object.assign({}, base, { ident: o.id1 || identOf(hdg), lat, lon, hdg, endLat: lat2, endLon: lon2 }),
+      Object.assign({}, base, { ident: o.id2 || identOf(h2), lat: lat2, lon: lon2, hdg: h2, endLat: lat, endLon: lon })];
+  }
+  /** Aeroporturile fără coordonate de pistă în OurAirports: luăm pistele din baza GeoFS (exacte),
+   *  iar dacă nici acolo nu există, le aproximăm din punctul de referință al aeroportului. */
+  function supplementRunways(map, airportsText) {
+    const noC = map.noCoords || new Map();
+    let fromGeofs = 0, approx = 0;
+    try {
+      const g = window.geofs && geofs.majorRunwayGrid;
+      if (g) for (const lo in g) for (const la in g[lo]) for (const r of g[lo][la]) {
+        const apt = String(r[0] || '').toUpperCase();
+        if (!apt || (map.has(apt) && !map.get(apt).some((x) => x.src === 'geofs'))) continue; // OurAirports are coordonate: le păstrăm
+        const lenFt = +r[1] || 6000, hdg = norm360(+r[3]), lat = +r[4], lon = +r[5];
+        if (!isFinite(lat) || !isFinite(lon) || !isFinite(hdg)) continue;
+        const oa = (noC.get(apt) || []).find((x) => isFinite(x.leHdg) && Math.abs(norm180(x.leHdg - hdg)) < 25) || (noC.get(apt) || []).find((x) => x.le && Math.abs(norm180(+x.le.replace(/\D/g, '') * 10 - hdg)) < 25);
+        const oaRev = !oa && (noC.get(apt) || []).find((x) => isFinite(x.leHdg) && Math.abs(norm180(x.leHdg + 180 - hdg)) < 25);
+        const ids = oa ? { id1: oa.le, id2: oa.he } : oaRev ? { id1: oaRev.he, id2: oaRev.le } : {};
+        if (!map.has(apt)) map.set(apt, []);
+        map.get(apt).push(...runwayPair(apt, lat, lon, hdg, lenFt, Object.assign({ widFt: +r[2] || 150, src: 'geofs', elevFt: (oa || oaRev || {}).elevFt }, ids)));
+        fromGeofs++;
+      }
+    } catch (e) { console.warn('[GeoFS Copilot] GeoFS runways', e); }
+    // rămase fără nicio pistă: aproximare din punctul de referință al aeroportului
+    const left = [...noC.keys()].filter((a) => !map.has(a));
+    if (left.length && airportsText) {
+      const want = new Set(left), lines = airportsText.split('\n');
+      const H = splitCSV(lines[0]); const iId = H.indexOf('ident'), iLat = H.indexOf('latitude_deg'), iLon = H.indexOf('longitude_deg'), iType = H.indexOf('type');
+      for (let i = 1; i < lines.length && want.size; i++) {
+        const line = lines[i]; if (!line) continue;
+        const q = line.indexOf('"', line.indexOf(',') + 1); const id = line.slice(q + 1, line.indexOf('"', q + 1)).toUpperCase();
+        if (!want.has(id)) continue;
+        want.delete(id);
+        const f = splitCSV(line), clat = +f[iLat], clon = +f[iLon];
+        if (!isFinite(clat) || !isFinite(clon)) continue;
+        if (f[iType] !== 'large_airport' && f[iType] !== 'medium_airport') continue; // doar aeroporturile importante (fără mii de piste mici)
+        for (const x of noC.get(id)) {
+          let hdg = x.leHdg; if (!isFinite(hdg)) { const n = parseInt(x.le, 10); hdg = n >= 1 && n <= 36 ? n * 10 : NaN; }
+          if (!isFinite(hdg) || !x.lenFt) continue;
+          const [la, lo] = destPoint(clat, clon, norm360(hdg + 180), (x.lenFt * FT) / 2);
+          if (!map.has(id)) map.set(id, []);
+          map.get(id).push(...runwayPair(id, la, lo, hdg, x.lenFt, { id1: x.le, id2: x.he, widFt: x.widFt, surface: x.surface, elevFt: x.elevFt, src: 'approx', approx: true }));
+          approx++;
+        }
+      }
+    }
+    console.log(`[GeoFS Copilot] runways added: ${fromGeofs} from GeoFS, ${approx} approximate`);
   }
 
   function parseAirports(text, runwayMap) {
@@ -316,7 +376,9 @@ function gcrMain() {
         ui.setStatus(L('Se pregătește baza de date…', 'Preparing the database…'));
         await new Promise((r) => setTimeout(r, 30));
         DB.airports = parseRunways(rt);
+        supplementRunways(DB.airports, at);
         DB.info = parseAirports(at, DB.airports);
+        for (const [apt, rws] of DB.airports) { const a = DB.info.get(apt); if (a) rws.forEach((r) => { if (!r.elevFt) r.elevFt = a.elevFt; }); }
         idbSet('db', { ver: CACHE_VER, t: Date.now(), rw: [...DB.airports], info: [...DB.info] });
       }
       buildSearchIndex();
@@ -1091,8 +1153,11 @@ function gcrMain() {
       for (const r of DB.airports.get(a.apt)) {
         if (Math.abs(norm180(r.hdg - hdg)) > 30) continue;
         const ac = alongCross(r.lat, r.lon, r.hdg, lat, lon);
-        if (ac.along < -1000 || ac.along > r.lenFt * FT + 200) continue;
-        if (Math.abs(ac.cross) < bd) { bd = Math.abs(ac.cross); best = r; }
+        const slack = r.approx ? 2500 : 0; // poziția aproximativă: toleranță mai mare
+        if (ac.along < -1000 - slack || ac.along > r.lenFt * FT + 200 + slack) continue;
+        if (r.approx && Math.abs(ac.cross) > 1500) continue;
+        const cost = Math.abs(ac.cross) + (r.approx ? 2000 : 0);
+        if (cost < bd) { bd = cost; best = r; }
       }
     }
     return best;
@@ -1106,7 +1171,8 @@ function gcrMain() {
     const gPts = td.maxG <= 1.3 ? 15 : td.maxG <= 1.6 ? 10 : td.maxG <= 2 ? 5 : 0; score += gPts;
     const r = findLandingRunway(lat, lon, td.hdg);
     let clM = null, tdzM = null, alignDeg = null;
-    if (r) {
+    if (r && r.approx) { score = Math.round(score / 55 * 100); alignDeg = norm180(td.hdg - r.hdg); notes.push(L('Poziția exactă a pistei nu e cunoscută – scor doar din rată și G (aterizarea pe aeroport contează).', 'Exact runway position unknown – score based on sink rate and G only (the landing at this airport still counts).')); }
+    else if (r) {
       const ac = alongCross(r.lat, r.lon, r.hdg, lat, lon);
       clM = ac.cross; tdzM = ac.along; alignDeg = norm180(td.hdg - r.hdg);
       const half = (r.widFt * FT) / 2;
@@ -1354,13 +1420,13 @@ function gcrMain() {
     try { $(document).on('flyto', () => setTimeout(() => { if (AP.rwy) { buildRoute(); drawApproach(); } }, 1500)); } catch (e) { /* */ }
     loadRunways();
     setTimeout(() => { try { cloudInit(); } catch (e) { /* */ } }, 4000);
-    setTimeout(() => { adminCheck(); pollNotices(); }, 7000);
+    setTimeout(() => { adminCheck(); pollNotices(); claimGrants(); }, 7000);
     setTimeout(() => { checkUpdate(); }, 15000);
     setInterval(() => { try { eventsTick(); } catch (e) { /* */ } }, 30000);
     setTimeout(() => { try { eventsTick(); } catch (e) { /* */ } }, 9000);
     setInterval(() => { checkUpdate(); }, 3 * 3600000);
     setInterval(() => { try { adminTick(); beaconRetryTick(); } catch (e) { /* */ } }, 2000);
-    setInterval(() => { pollNotices(); }, 60000);
+    setInterval(() => { pollNotices(); claimGrants(); }, 60000);
     setInterval(() => { adminCheck(); }, 600000);
     setInterval(() => { try { cloudSave(false); } catch (e) { /* */ } }, 30000);
     ui.toast(L('GeoFS Copilot RO încărcat – Shift+N deschide/închide panoul.', 'GeoFS Copilot loaded – Shift+N opens/closes the panel.'));
@@ -4245,6 +4311,17 @@ function gcrMain() {
       } else if (NOTICES.last == null) { NOTICES.last = 0; store.set('geofsCopilotRO.noticeLast', 0); }
     } catch (e) { /* server indisponibil */ } finally { NOTICES.busy = false; }
   }
+  /** Bani acordați de administrator (de ex. bonus de eveniment corectat): se încasează o singură dată. */
+  async function claimGrants() {
+    if (!settings.onlineSync || !CAREER.key) return;
+    try {
+      const list = await rpc('claim_grants', { p_key: CAREER.key });
+      if (!Array.isArray(list) || !list.length) return;
+      const sum = list.reduce((t, g) => t + (+g.money || 0), 0);
+      if (sum > 0) { ECON.balance += sum; ECON.earned += sum; saveEcon(); ui.renderMissions && ui.renderMissions(); }
+      setTimeout(() => ui.toast(L(`💰 Ai primit ${money(sum)} de la GeoFS Copilot${list[0].reason ? ': ' + list[0].reason : ''}`, `💰 You received ${money(sum)} from GeoFS Copilot${list[0].reason ? ': ' + list[0].reason : ''}`), 9000), 4000);
+    } catch (e) { /* */ }
+  }
   function showNextNotice() {
     if (document.getElementById('gcr-notice') || !NOTICES.queue.length) return;
     const n = NOTICES.queue.shift();
@@ -4319,6 +4396,7 @@ function gcrMain() {
     const search = el('input', { placeholder: L('Caută pilot după indicativ', 'Search pilot by callsign'), style: 'flex:1;min-width:0' });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { A.q = search.value.trim(); loadPilots(); } });
     const target = el('select', { style: 'flex:1;min-width:0' });
+    const gift = el('input', { type: 'number', min: 0, max: 1000000, step: 1000, placeholder: '$ 0', title: L('Bani trimiși cu mesajul (doar către un singur pilot)', 'Money sent with the message (one pilot only)'), style: 'width:110px' });
     target.addEventListener('change', () => { A.to = target.value; });
     const sentBox = el('div', { class: 'gcr-list', style: 'max-height:none' });
     const playersBox = el('div', { class: 'gcr-list', style: 'max-height:260px' }), playersSum = el('div', { class: 'gcr-muted' });
@@ -4329,8 +4407,10 @@ function gcrMain() {
       const text = msg.value.trim(); if (!text) { ui.toast(L('Scrie un mesaj.', 'Write a message.')); return; }
       const who = A.to ? (A.pilots.find((x) => x.id === A.to) || {}).callsign : L('toți jucătorii', 'all players');
       try {
-        await rpc('admin_send_notice', { p_key: CAREER.key, p_to: A.to || null, p_msg: text });
-        msg.value = ''; ui.toast(L(`📢 Trimis către ${who}.`, `📢 Sent to ${who}.`)); loadSent();
+        const m = Math.max(0, Math.round(+gift.value || 0));
+        if (m && !A.to) { ui.toast(L('Banii se pot trimite doar unui singur pilot.', 'Money can only be sent to one pilot.')); return; }
+        await rpc('admin_send_notice', { p_key: CAREER.key, p_to: A.to || null, p_msg: text, p_money: m });
+        msg.value = ''; gift.value = ''; ui.toast(L(`📢 Trimis către ${who}.`, `📢 Sent to ${who}.`)); loadSent();
       } catch (e) { ui.toast(L('Nu s-a trimis: ', 'Not sent: ') + e.message, 8000); }
     };
     const pw1 = el('input', { type: 'password', placeholder: L('Parolă nouă', 'New password'), autocomplete: 'new-password', style: 'flex:1;min-width:0' });
@@ -4377,7 +4457,7 @@ function gcrMain() {
       playersBox,
       el('div', { class: 'gcr-row' }, el('span', {}, L('Către:', 'To:')), target),
       msg,
-      el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm ok', onclick: send }, '📢 ' + L('Trimite', 'Send'))),
+      el('div', { class: 'gcr-row' }, el('span', { class: 'gcr-muted' }, L('+ bani (opțional):', '+ money (optional):')), gift, el('button', { class: 'gcr-btn sm ok', onclick: send }, '📢 ' + L('Trimite', 'Send'))),
       el('b', { style: 'display:block;margin-top:10px' }, L('Mesaje trimise', 'Sent messages')), sentBox,
       adminEventsSection(),
       el('b', { style: 'display:block;margin-top:12px' }, '🔑 ' + L('Parola de administrator', 'Administrator password')),
