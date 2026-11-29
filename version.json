@@ -1,16 +1,14 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.3",
   "date": "2026-11-29",
   "notes_en": [
-    "Monthly seasons with leagues, pilot of the week and flight replays on the website",
-    "Airline contracts and alliances with friends",
-    "Real weather (METAR) for your destination and routes via VOR beacons",
-    "Clearer events, weight & balance, GeoFS 4 support and icons that show on every computer"
+    "New: liveries! Open Copilot → System → 🎨 Livery",
+    "First GeoFS Copilot livery: gloss black Airbus A350 – one click to apply",
+    "Paint your own: download the template, draw over it and upload it back (only you see it)"
   ],
   "notes_ro": [
-    "Sezoane lunare cu ligi, pilotul săptămânii și reluarea zborurilor pe site",
-    "Contracte pentru companie și alianțe cu prietenii",
-    "Vremea reală (METAR) la destinație și rute prin radiofaruri VOR",
-    "Evenimente mai clare, greutate și centraj, suport pentru GeoFS 4 și iconițe vizibile pe orice calculator"
+    "Nou: livrele! Deschide Copilot → Sistem → 🎨 Livrea",
+    "Prima livrea GeoFS Copilot: Airbus A350 negru lucios – se aplică dintr-un clic",
+    "Pictează-ți propria livrea: descarcă șablonul, desenează peste el și încarcă-l înapoi (doar tu o vezi)"
   ]
 }
