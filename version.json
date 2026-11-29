@@ -1,14 +1,16 @@
 {
-  "version": "1.9.5",
+  "version": "2.0.0",
   "date": "2026-11-29",
   "notes_en": [
-    "Events with a stopover: the full route is shown and set up for you (stopover first, then the final destination)",
-    "Fix: landings at airports missing from the public runway database (e.g. Mt Fuji Shizuoka, RJNS) are now recognised – 2,700+ runways added from GeoFS",
-    "Missions, events and the daily challenge can now be completed at those airports"
+    "Monthly seasons with leagues, pilot of the week and flight replays on the website",
+    "Airline contracts and alliances with friends",
+    "Real weather (METAR) for your destination and routes via VOR beacons",
+    "Clearer events, weight & balance, GeoFS 4 support and icons that show on every computer"
   ],
   "notes_ro": [
-    "Evenimente cu escală: ruta completă e afișată și setată automat (întâi escala, apoi destinația finală)",
-    "Reparat: aterizările pe aeroporturi lipsă din baza publică de piste (ex. Mt Fuji Shizuoka, RJNS) sunt acum recunoscute – peste 2.700 de piste adăugate din GeoFS",
-    "Misiunile, evenimentele și provocarea zilei se pot termina acum și pe aceste aeroporturi"
+    "Sezoane lunare cu ligi, pilotul săptămânii și reluarea zborurilor pe site",
+    "Contracte pentru companie și alianțe cu prietenii",
+    "Vremea reală (METAR) la destinație și rute prin radiofaruri VOR",
+    "Evenimente mai clare, greutate și centraj, suport pentru GeoFS 4 și iconițe vizibile pe orice calculator"
   ]
 }

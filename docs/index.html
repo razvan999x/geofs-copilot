@@ -114,6 +114,7 @@
   .onlist{margin-top:14px;font-size:14px;color:#b9c6da}
   .onlist a{color:#b9f6ca}
   header .logo{white-space:nowrap}
+  .pill{display:inline-block;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600}
 </style>
 </head>
 <body>
@@ -161,13 +162,17 @@ const ACH = {first_flight:['🛫','First flight','Primul zbor'],butter:['🧈','
   airports50:['🛂','Full passport','Pașaport plin'],countries5:['🧳','Tourist','Turist'],countries15:['🗺️','Traveller','Călător'],countries30:['🌎','Citizen of the world','Cetățean al lumii'],
   streak7:['🔥','One week straight','O săptămână la rând'],streak30:['☄️','Unstoppable','De neoprit'],daily:['🏆','Challenge accepted','Provocare acceptată'],daily_top3:['🥇','On the podium','Pe podium'],
   contest_podium:['🏅','Landing contest podium','Podium la concursul de aterizare'],airline:['🏢','CEO','Director general'],fleet5:['🛫','Fleet','Flotă'],bush_pilot:['🛩️','Bush pilot','Pilot bush'],
-  tour_guide:['📸','Tour guide','Ghid turistic'],skydive:['🪂','Jump pilot','Lansare reușită'],surveyor:['🗺️','Surveyor','Cartograf'],sar_hero:['🛟','Rescuer','Salvator']};
+  tour_guide:['📸','Tour guide','Ghid turistic'],skydive:['🪂','Jump pilot','Lansare reușită'],surveyor:['🗺️','Surveyor','Cartograf'],sar_hero:['🛟','Rescuer','Salvator'],season_podium:['🏅','Season podium','Podium de sezon']};
 const MT = {pax:'🧑‍🤝‍🧑',cargo:'📦',fragile:'🍷',med:'🚑',vip:'🎩',bush:'🛩️',tour:'📸',skydive:'🪂',survey:'🗺️',sar:'🔎'};
 const flag = (c) => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : '🏳️';
 const cname = (c) => { try { return new Intl.DisplayNames([lang], {type:'region'}).of(c); } catch (e) { return c; } };
 let lang = localStorage.getItem('gcLang') || ((navigator.language||'').startsWith('ro') ? 'ro' : 'en');
 const T = {
-  nav_lb:['Leaderboard','Clasament'], nav_home:['Home','Acasă'], nav_compete:['Compete','Competiții'], nav_comm:['Community','Comunitate'],
+  nav_lb:['Leaderboard','Clasament'], season:['This month','Luna asta'], seasonLead:['Monthly season: XP earned this month. Leagues by season XP; the top 3 earn the season badge. Everyone starts again on the 1st.','Sezonul lunii: XP-ul câștigat luna asta. Ligile se dau după XP-ul din sezon; primii 3 primesc insigna de sezon. Toată lumea o ia de la capăt pe 1 ale lunii.'],
+  league:['League','Ligă'], pow:['Pilot of the week','Pilotul săptămânii'], last7:['last 7 days','ultimele 7 zile'], bestLanding:['best landing','cea mai bună aterizare'], favAc:['favourite aircraft','avionul preferat'], thisMonth:['this month','luna asta'],
+  replay:['Flight replay','Reluarea zborului'], depW:['departure','plecare'], arrW:['arrival','sosire'], durW:['duration','durată'], altProfile:['Altitude profile','Profilul de altitudine'], noTrack:['No track recorded for this flight (flights before version 2.0 have no replay).','Zborul nu are traseu înregistrat (zborurile dinainte de versiunea 2.0 nu au reluare).'],
+  alliances:['Alliances','Alianțe'], alliLead:['Groups of up to 10 pilots who combine their monthly XP and airline value. Create or join one in the plugin (Airline tab).','Grupuri de până la 10 piloți care își adună XP-ul lunii și valoarea companiilor. Le creezi sau intri în ele din plugin (tab-ul Companie).'],
+  noAlli:['No alliances yet – create the first one!','Încă nicio alianță – creeaz-o pe prima!'], alliance:['Alliance','Alianță'], members:['Pilots','Piloți'], nav_home:['Home','Acasă'], nav_compete:['Compete','Competiții'], nav_comm:['Community','Comunitate'],
   dl_daily:['Daily challenge','Provocarea zilei'], dl_contest:['Landing contest','Concurs de aterizare'],
   nd_lb:['All-time pilot rankings','Clasamentul tuturor piloților'], nd_daily:['One tricky airport a day','Un aeroport dificil în fiecare zi'], nd_contest:['Best landing of the week','Cea mai bună aterizare a săptămânii'],
   nd_air:['Virtual airlines run by pilots','Companii virtuale conduse de piloți'], nd_fl:['Latest and best flights','Cele mai noi și cele mai bune zboruri'], nd_sg:['Share ideas and vote','Trimite idei și votează'], nav_sg:['Suggestions','Sugestii'],
@@ -219,12 +224,12 @@ function pilotTable(rows, sort) {
   if (!rows.length) return `<div class="empty">${t('empty')}</div>`;
   const ex = {countries:[t('explorers'),(p)=>fmt(p.countries)+' · '+fmt(p.airports)+' ✈'],airports:[t('airportsW'),(p)=>fmt(p.airports)],streak:[t('streaks'),(p)=>'🔥 '+fmt(p.best_streak)+(p.streak?` <span class="muted">(${fmt(p.streak)})</span>`:'')]}[sort];
   return `<div class="scroll"><table><thead><tr><th>#</th><th>${t('pilot')}</th>${ex?`<th class="num">${ex[0]}</th>`:''}<th class="num">XP</th><th class="num">${t('flights')}</th><th class="num hide-m">${t('hours')}</th><th class="num hide-m">${t('missions')}</th><th class="num">${t('earned')}</th><th class="num hide-m">${t('best')}</th></tr></thead><tbody>` +
-    rows.map((p) => `<tr class="p${p.pos}"><td class="pos">${p.pos}</td><td><a href="#/pilot/${p.id}"><b>${esc(p.callsign)}</b></a><span class="rank">${rankOf(p.xp)}</span>${p.streak>=2?` <span title="${t('streak')}">🔥${p.streak}</span>`:''}</td>${ex?`<td class="num"><b>${ex[1](p)}</b></td>`:''}<td class="num">${fmt(p.xp)}</td><td class="num">${fmt(p.flights)}</td><td class="num hide-m">${fmt(p.hours,1)}</td><td class="num hide-m">${fmt(p.missions)}</td><td class="num">$${fmt(p.earned)}</td><td class="num hide-m">${p.best_landing_fpm != null ? fmt(p.best_landing_fpm) + ' fpm' : '—'}</td></tr>`).join('') + '</tbody></table></div>';
+    rows.map((p) => `<tr class="p${p.pos}"><td class="pos">${p.pos}</td><td><a href="#/pilot/${p.id}">${p.avatar ? esc(p.avatar) + ' ' : ''}<b>${esc(p.callsign)}</b></a><span class="rank">${rankOf(p.xp)}</span>${p.streak>=2?` <span title="${t('streak')}">🔥${p.streak}</span>`:''}</td>${ex?`<td class="num"><b>${ex[1](p)}</b></td>`:''}<td class="num">${fmt(p.xp)}</td><td class="num">${fmt(p.flights)}</td><td class="num hide-m">${fmt(p.hours,1)}</td><td class="num hide-m">${fmt(p.missions)}</td><td class="num">$${fmt(p.earned)}</td><td class="num hide-m">${p.best_landing_fpm != null ? fmt(p.best_landing_fpm) + ' fpm' : '—'}</td></tr>`).join('') + '</tbody></table></div>';
 }
 function flightTable(rows, best) {
   if (!rows.length) return `<div class="empty">${t('emptyF')}</div>`;
   return `<div class="scroll"><table><thead><tr><th>${t('pilot')}</th><th>${t('route')}</th><th class="hide-m">${t('aircraft')}</th><th class="num">${t('landing')}</th><th class="num">${t('score')}</th><th class="num hide-m">${t('when')}</th></tr></thead><tbody>` +
-    rows.map((f) => `<tr><td><a href="#/pilot/${f.pilot_id}">${esc(f.callsign)}</a></td><td>${esc(f.dep || '?')} → ${esc(f.arr || '?')} ${f.mission_type ? (MT[f.mission_type] || '') : ''}${f.emergency ? ' ⚠️' : ''} <span class="muted">${fmt(f.dist_nm)} NM</span></td><td class="hide-m muted">${esc(f.aircraft || '')}</td><td class="num">${f.landing_vs != null ? fmt(f.landing_vs) + ' fpm' : '—'}</td><td class="num">${f.landing_score != null ? '<b>' + f.landing_score + '</b>' : '—'}</td><td class="num hide-m muted">${ago(f.created_at)}</td></tr>`).join('') + '</tbody></table></div>';
+    rows.map((f) => `<tr><td><a href="#/pilot/${f.pilot_id}">${esc(f.callsign)}</a></td><td><a href="#/flight/${f.id}" title="${t('replay')}">${esc(f.dep || '?')} → ${esc(f.arr || '?')}</a> ${f.mission_type ? (MT[f.mission_type] || '') : ''}${f.emergency ? ' ⚠️' : ''} <span class="muted">${fmt(f.dist_nm)} NM</span></td><td class="hide-m muted">${esc(f.aircraft || '')}</td><td class="num">${f.landing_vs != null ? fmt(f.landing_vs) + ' fpm' : '—'}</td><td class="num">${f.landing_score != null ? '<b>' + f.landing_score + '</b>' : '—'}</td><td class="num hide-m muted">${ago(f.created_at)}</td></tr>`).join('') + '</tbody></table></div>';
 }
 
 async function home() {
@@ -233,6 +238,7 @@ async function home() {
     <div class="stats" id="stats" style="margin-top:22px">${[0,1,2,3,4,5].map(() => '<div class="stat"><b>…</b><span>&nbsp;</span></div>').join('')}</div>
     <div class="onlist" id="honline"></div></div>
     <img class="promo" src="promo.jpg" width="1200" height="1200" alt="GeoFS Copilot – extension for the GeoFS flight simulator: leaderboard, events, daily challenge, contest, airlines, flights"></div>
+    <section id="hpow"></section>
     <section id="hev"></section>
     <section class="grid2"><div><h2>🏆 ${t('daily')} <a class="muted" style="font-size:14px" href="#/daily">→</a></h2><div class="card" id="hdaily"><div class="empty">${t('loading')}</div></div></div>
       <div><h2>🧈 ${t('contest')} <a class="muted" style="font-size:14px" href="#/contest">→</a></h2><div class="card" id="hcontest"><div class="empty">${t('loading')}</div></div></div></section>
@@ -243,6 +249,7 @@ async function home() {
   try { const s = await rpc('get_stats'); document.getElementById('stats').innerHTML = [[s.pilots,t('pilots')],[s.flights,t('flights')],[s.hours,t('hours')],[s.nm,t('nm')],s.countries ? [s.countries,t('countries')] : [s.airports,t('airportsW')],[s.flights_24h,t('f24')]].map(([v,l]) => `<div class="stat"><b>${fmt(v)}</b><span>${l}</span></div>`).join(''); } catch (e) { document.getElementById('stats').innerHTML = ''; }
   rpc('get_leaderboard', {p_sort:'xp', p_limit:10}).then((r) => { document.getElementById('top').innerHTML = pilotTable(r); }).catch(() => {});
   paintOnline();
+  rpc('get_pilot_of_week', {}).then((w) => { if (w) document.getElementById('hpow').innerHTML = powCard(w); }).catch(() => {});
   rpc('get_events', {}).then((d) => { if (d.upcoming.length) document.getElementById('hev').innerHTML = `<h2>📅 ${t('upcoming')} <a class="muted" style="font-size:14px" href="#/events">→</a></h2>` + d.upcoming.slice(0, 3).map(evCard).join(''); }).catch(() => {});
   rpc('get_daily', {p_limit:5}).then((d) => { document.getElementById('hdaily').innerHTML = dailyHead(d) + scoreTable(d.board, 'daily'); }).catch(() => {});
   rpc('get_landing_contest', {p_limit:5}).then((c) => { document.getElementById('hcontest').innerHTML = scoreTable(c.board, 'contest'); }).catch(() => {});
@@ -260,12 +267,15 @@ function features() {
     ['📡', ro ? 'Control de trafic aerian' : 'Air traffic control', ro ? 'Fii controlor la orice aeroport sau zbori sub turnul virtual.' : 'Control any airport or fly under the virtual tower.'],
     ['🏆', ro ? 'Provocarea zilei și serii' : 'Daily challenge & streaks', ro ? 'Un aeroport greu pe zi pentru toți, plus bonus XP pentru fiecare zi la rând.' : 'One tricky airport a day for everyone, plus bonus XP for every day in a row.'],
     ['🛂', ro ? 'Pașaport și misiuni speciale' : 'Passport & special missions', ro ? 'Colecționează țări. Zboruri bush, tururi turistice, parașutiști, fotografie aeriană, căutare și salvare.' : 'Collect countries. Bush flights, sightseeing tours, skydivers, aerial survey, search & rescue.'],
+    ['🏅', ro ? 'Sezoane și ligi' : 'Seasons & leagues', ro ? 'Clasament lunar cu ligi de la Bronz la Diamant, pilotul săptămânii și alianțe între prieteni.' : 'Monthly ranking with leagues from Bronze to Diamond, pilot of the week and alliances with friends.'],
+    ['🌦️', ro ? 'Vreme reală și rute VOR' : 'Real weather & VOR routes', ro ? 'METAR la destinație cu pista potrivită vântului și rute prin radiofaruri VOR.' : 'METAR at your destination with the best runway for the wind, and routes via VOR beacons.'],
     ['🏢', ro ? 'Compania ta aeriană' : 'Your own airline', ro ? 'Cumpără avioane, deschide rute de la hub și încasează venituri zilnic.' : 'Buy aircraft, open routes from your hub and collect income every day.'],
   ];
 }
 async function leaderboard(sort) {
   sort = sort || 'xp';
-  const opts = [['xp','XP'],['earned',t('earned')],['hours',lang==='ro'?'Ore':'Hours'],['missions',lang==='ro'?'Misiuni':'Missions'],['butter',t('butter')],['nm',t('dist')],['countries',t('explorers')],['streak',t('streaks')]];
+  if (sort === 'season') return seasonBoard();
+  const opts = [['season', '🏅 ' + t('season')],['xp','XP'],['earned',t('earned')],['hours',lang==='ro'?'Ore':'Hours'],['missions',lang==='ro'?'Misiuni':'Missions'],['butter',t('butter')],['nm',t('dist')],['countries',t('explorers')],['streak',t('streaks')]];
   app.innerHTML = `<section><h2>🏆 ${t('nav_lb')}</h2><div class="tabs">${opts.map(([k,l]) => `<button data-s="${k}" class="${k===sort?'on':''}">${l}</button>`).join('')}</div><div class="card" id="lb"><div class="empty">${t('loading')}</div></div></section>`;
   app.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { location.hash = '#/leaderboard/' + b.dataset.s; });
   try { document.getElementById('lb').innerHTML = pilotTable(await rpc('get_leaderboard', {p_sort: sort, p_limit: 100}), sort); } catch (e) { document.getElementById('lb').innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
@@ -282,8 +292,12 @@ async function pilot(id) {
     const d = await rpc('get_pilot', {p_id: id}); const p = d.pilot;
     if (!p) { app.innerHTML = `<div class="empty">Pilot not found.</div>`; return; }
     const ach = (d.achievements || []).filter((a) => ACH[a.code]);
-    app.innerHTML = `<section><div class="profile-head"><div class="avatar">👨‍✈️</div><div><h2 style="margin:0">${esc(p.callsign)}</h2>
-      <span class="rank" style="margin:0">${rankOf(p.xp)}</span> <span class="muted">· ${t('position')} #${d.rank_pos} · ${esc(p.last_aircraft || '')}</span></div></div>
+    const sn = d.season, lg = sn && LEAGUES[sn.league];
+    app.innerHTML = `<section><div class="profile-head"><div class="avatar">${esc(p.avatar || '👨‍✈️')}</div><div><h2 style="margin:0">${esc(p.callsign)}</h2>
+      <span class="rank" style="margin:0">${rankOf(p.xp)}</span> <span class="muted">· ${t('position')} #${d.rank_pos}${d.fav_aircraft ? ` · ✈ ${t('favAc')}: ${esc(d.fav_aircraft)}` : ''}</span>
+      ${p.bio ? `<div style="margin-top:4px;font-style:italic;color:#c9d4e5">“${esc(p.bio)}”</div>` : ''}
+      <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap">${lg ? `<span class="pill" style="border-color:${lg[3]};color:${lg[3]}">${lg[0]} ${lang === 'ro' ? lg[1] : lg[2]} · ${fmt(sn.xp)} XP ${t('thisMonth')}${sn.pos ? ` · #${sn.pos}` : ''}</span>` : ''}
+        ${d.alliance ? `<span class="pill">🤝 ${esc(d.alliance.name)} [${esc(d.alliance.code)}]</span>` : ''}</div></div></div>
       <div class="stats" style="margin-bottom:16px">${[[fmt(p.xp),'XP'],[fmt(p.flights),t('flights')],[fmt(p.hours,1),t('hours')],[fmt(p.missions),t('missions')],['$'+fmt(p.earned),t('earned')],[p.best_landing_fpm!=null?fmt(p.best_landing_fpm)+' fpm':'—',t('best')]].map(([v,l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       ${passportHtml(d)}
       <h2>🏅 ${t('achievements')}</h2><div class="ach" style="margin-bottom:18px">${ach.length ? ach.map((a) => `<span>${ACH[a.code][0]} ${ACH[a.code][lang==='ro'?2:1]}</span>`).join('') : '<span class="muted" style="background:none;border:0">—</span>'}</div>
@@ -379,7 +393,9 @@ function airlineGuide() {
   </ul></section>`;
 }
 async function airlines() {
-  app.innerHTML = `<section><h2>🏢 ${t('airlines')}</h2><p class="muted">${t('airLead')}</p><div class="card" id="al"><div class="empty">${t('loading')}</div></div></section>${airlineGuide()}`;
+  app.innerHTML = `<section><h2>🏢 ${t('airlines')}</h2><p class="muted">${t('airLead')}</p><div class="card" id="al"><div class="empty">${t('loading')}</div></div></section>
+    <section style="margin-top:22px"><h2>🤝 ${t('alliances')}</h2><p class="muted">${t('alliLead')}</p><div class="card" id="alli"><div class="empty">${t('loading')}</div></div></section>${airlineGuide()}`;
+  alliancesSection();
   try {
     const l = await rpc('get_airlines', {p_limit: 100});
     document.getElementById('al').innerHTML = !l.length ? `<div class="empty">${t('noAir')}</div>` : `<div class="scroll"><table><thead><tr><th>#</th><th>${lang==='ro'?'Companie':'Airline'}</th><th>${t('hub')}</th><th class="num">${t('fleet')}</th><th class="num hide-m">${t('routes')}</th><th class="num hide-m">${t('rep')}</th><th class="num">${t('value')}</th><th>${t('owner')}</th></tr></thead><tbody>` +
@@ -543,6 +559,68 @@ async function suggestions(sort) {
   }
   load();
 }
+const LEAGUES = { bronze: ['🥉', 'Bronz', 'Bronze', '#cd7f32'], silver: ['🥈', 'Argint', 'Silver', '#cfd8dc'], gold: ['🥇', 'Aur', 'Gold', '#ffd54f'], platinum: ['💠', 'Platină', 'Platinum', '#80deea'], diamond: ['💎', 'Diamant', 'Diamond', '#b388ff'] };
+function powCard(w) {
+  return `<a href="#/pilot/${w.id}" class="card" style="display:flex;gap:16px;align-items:center;padding:16px 18px;text-decoration:none;color:inherit;border-color:#ffd54f;background:linear-gradient(90deg,rgba(255,213,79,.10),transparent 60%)">
+    <div style="font-size:42px;line-height:1">${esc(w.avatar || '🏆')}</div>
+    <div style="flex:1"><div class="muted" style="font-size:12px;letter-spacing:.5px">🏆 ${t('pow').toUpperCase()}</div><div style="font-size:22px;font-weight:800">${esc(w.callsign)}</div>
+    <div class="muted">${fmt(w.week_flights)} ${t('flights')} · ${fmt(w.nm)} NM · +${fmt(w.week_xp)} XP${w.best_landing != null ? ` · ${t('bestLanding')} ${w.best_landing}` : ''} <span style="opacity:.7">(${t('last7')})</span></div></div></a>`;
+}
+async function seasonBoard(offset) {
+  offset = +offset || 0;
+  const opts = [['season', '🏅 ' + t('season')],['xp','XP'],['earned',t('earned')],['hours',lang==='ro'?'Ore':'Hours'],['missions',lang==='ro'?'Misiuni':'Missions'],['butter',t('butter')],['nm',t('dist')],['countries',t('explorers')],['streak',t('streaks')]];
+  app.innerHTML = `<section><h2>🏆 ${t('nav_lb')}</h2><div class="tabs">${opts.map(([k,l]) => `<button data-s="${k}" class="${k==='season'?'on':''}">${l}</button>`).join('')}</div>
+    <p class="muted" id="slead">${t('seasonLead')}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">${Object.entries(LEAGUES).map(([k, g]) => `<span class="pill" style="border-color:${g[3]};color:${g[3]}">${g[0]} ${lang === 'ro' ? g[1] : g[2]} · ${({bronze:'0',silver:'1,000',gold:'3,000',platinum:'7,000',diamond:'15,000'})[k]}+ XP</span>`).join('')}</div>
+    <div class="card" id="lb"><div class="empty">${t('loading')}</div></div></section>`;
+  app.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { location.hash = '#/leaderboard/' + b.dataset.s; });
+  try {
+    const d = await rpc('get_season_board', {p_offset: offset, p_limit: 100});
+    const month = new Date(d.start + 'T12:00:00Z').toLocaleString(lang === 'ro' ? 'ro-RO' : 'en-GB', {month: 'long', year: 'numeric', timeZone: 'UTC'});
+    document.getElementById('slead').innerHTML = `<b style="color:var(--fg)">${esc(month)}</b> · ${fmt(d.players)} ${t('players')} · ${t('seasonLead')}`;
+    document.getElementById('lb').innerHTML = !d.board.length ? `<div class="empty">${t('empty')}</div>` : `<div class="scroll"><table><thead><tr><th>#</th><th>${t('pilot')}</th><th>${t('league')}</th><th class="num">XP</th><th class="num">${t('flights')}</th></tr></thead><tbody>` +
+      d.board.map((x) => { const g = LEAGUES[x.league] || LEAGUES.bronze; return `<tr class="p${x.pos}"><td class="pos">${['🥇','🥈','🥉'][x.pos-1] || x.pos}</td><td><a href="#/pilot/${x.id}">${x.avatar ? esc(x.avatar) + ' ' : ''}<b>${esc(x.callsign)}</b></a></td><td><span style="color:${g[3]}">${g[0]} ${lang === 'ro' ? g[1] : g[2]}</span></td><td class="num"><b>${fmt(x.xp)}</b></td><td class="num">${fmt(x.flights)}</td></tr>`; }).join('') + '</tbody></table></div>';
+  } catch (e) { document.getElementById('lb').innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
+}
+async function flightPage(id) {
+  app.innerHTML = `<div class="empty">${t('loading')}</div>`;
+  try {
+    const f = await rpc('get_flight', {p_id: +id});
+    if (!f) { app.innerHTML = `<div class="empty">${t('notFound')}</div>`; return; }
+    const tr = Array.isArray(f.track) ? f.track : [];
+    const stats = [[f.dep || '?', t('depW')], [f.arr || '?', t('arrW')], [fmt(f.dist_nm) + ' NM', t('dist')], [fmt(f.duration_min) + ' min', t('durW')], [f.landing_vs != null ? fmt(f.landing_vs) + ' fpm' : '—', t('landing')], [f.landing_score != null ? f.landing_score : '—', t('score')]];
+    app.innerHTML = `<section><p><a href="#/pilot/${f.pilot_id}">← ${f.avatar ? esc(f.avatar) + ' ' : ''}${esc(f.callsign)}</a></p>
+      <h2 style="margin-bottom:4px">${esc(f.dep || '?')} → ${esc(f.arr || '?')} ${f.mission_type ? (MT[f.mission_type] || '') : ''}</h2>
+      <div class="muted" style="margin-bottom:12px">${esc(f.aircraft || '')} · ${new Date(f.created_at).toLocaleString(lang === 'ro' ? 'ro-RO' : 'en-GB')}</div>
+      <div class="stats" style="margin-bottom:14px">${stats.map(([v, l]) => `<div class="stat"><b>${esc(String(v))}</b><span>${l}</span></div>`).join('')}</div>
+      ${tr.length >= 2 ? `<div class="card" style="padding:0;overflow:hidden"><div id="fmap" style="height:420px"></div></div>
+        <h3 style="margin:16px 0 6px">${t('altProfile')}</h3><div class="card" style="padding:10px">${altProfile(tr)}</div>` : `<div class="card"><div class="empty">${t('noTrack')}</div></div>`}</section>`;
+    if (tr.length >= 2) {
+      await loadLeaflet();
+      const m = L.map('fmap', {scrollWheelZoom: false});
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 13, attribution: '© OpenStreetMap'}).addTo(m);
+      const line = L.polyline(tr.map((p) => [p[0], p[1]]), {color: '#e040fb', weight: 4}).addTo(m);
+      L.circleMarker([tr[0][0], tr[0][1]], {radius: 7, color: '#2bd96b', fillOpacity: 1}).bindTooltip(f.dep || 'start').addTo(m);
+      L.circleMarker([tr[tr.length - 1][0], tr[tr.length - 1][1]], {radius: 7, color: '#ff5252', fillOpacity: 1}).bindTooltip(f.arr || 'end').addTo(m);
+      m.fitBounds(line.getBounds().pad(0.15));
+    }
+  } catch (e) { app.innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
+}
+function altProfile(tr) {
+  const W = 900, H = 180, alts = tr.map((p) => p[2] / 0.3048), max = Math.max(1000, ...alts), n = tr.length;
+  const pts = alts.map((a, i) => `${(i / (n - 1)) * W},${H - (a / max) * (H - 20) - 4}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e040fb" stop-opacity=".45"/><stop offset="1" stop-color="#e040fb" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${H} ${pts} ${W},${H}" fill="url(#ag)"/><polyline points="${pts}" fill="none" stroke="#e040fb" stroke-width="2.5"/>
+    <text x="6" y="16" fill="#8a9ab3" font-size="13">${fmt(Math.round(max / 100) * 100)} ft</text><text x="6" y="${H - 6}" fill="#8a9ab3" font-size="13">0</text></svg>`;
+}
+async function alliancesSection() {
+  const box = document.getElementById('alli'); if (!box) return;
+  try {
+    const l = await rpc('get_alliances', {p_limit: 50});
+    box.innerHTML = !l.length ? `<div class="empty">${t('noAlli')}</div>` : `<div class="scroll"><table><thead><tr><th>#</th><th>${t('alliance')}</th><th class="num">${t('members')}</th><th class="num">${t('thisMonth')}</th><th class="num hide-m">XP</th><th class="num hide-m">${t('value')}</th></tr></thead><tbody>` +
+      l.map((a, i) => `<tr class="p${i + 1}"><td class="pos">${i + 1}</td><td><b>${esc(a.name)}</b> <span class="muted">[${esc(a.code)}]</span><div class="muted" style="font-size:12px">${(a.list || []).map((x) => `<a href="#/pilot/${x.id}">${esc(x.callsign)}</a>`).join(' · ')}</div></td><td class="num">${fmt(a.members)}</td><td class="num"><b>${fmt(a.season_xp)}</b></td><td class="num hide-m">${fmt(a.total_xp)}</td><td class="num hide-m">$${fmt(a.airline_value)}</td></tr>`).join('') + '</tbody></table></div>';
+  } catch (e) { box.innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
+}
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   const cur = parts[0] === 'pilot' ? 'leaderboard' : parts[0] === 'event' ? 'events' : parts[0];
@@ -554,6 +632,7 @@ function route() {
   if (parts[0] === 'flights') return flights();
   if (parts[0] === 'daily') return daily();
   if (parts[0] === 'changelog') return changelog();
+  if (parts[0] === 'flight') return flightPage(parts[1]);
   if (parts[0] === 'suggestions') return suggestions(parts[1]);
   if (parts[0] === 'events') return events();
   if (parts[0] === 'event') return eventPage(parts[1]);

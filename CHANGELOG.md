@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0
+- **Monthly seasons and leagues:** XP earned this month puts you in a league (Bronze, Silver, Gold, Platinum, Diamond). The top 3 of each month earn the season badge. Your season card is in the Career tab; the website has a *This month* leaderboard.
+- **Pilot of the week** on the website home page.
+- **Pilot profile:** pick an avatar and write a short bio (Career tab). Your website profile also shows your favourite aircraft, league and alliance.
+- **Flight replay:** every published flight now has a page on the website with the route on a map and the altitude profile.
+- **Airline contracts:** a new contract every week (fly between your hub and a destination several times) for a big cash reward and reputation.
+- **Alliances:** up to 10 pilots combine their monthly XP and airline value in a shared ranking. Create one or join with an invite code in the Airline tab.
+- **Real weather (METAR)** for your destination in the Nav tab, with headwind/crosswind for your runway and a suggested runway when the wind favours another one.
+- **Routes via VOR beacons:** one click adds VORs along the way, with their frequencies, like a real flight plan.
+- **Weight & balance:** mission passengers and cargo add to the aircraft's weight (can be turned off in Settings).
+- **Events:** see how many pilots are already at the departure airport, spot your event mates in purple on the moving map, and get a clear message if a flight did not count (wrong airport, missing stopover, took off too early).
+- **GeoFS 4 (beta):** the plugin no longer repeats GPWS and altitude callouts out loud when GeoFS's own co-pilot is active (can be changed in Settings).
+- Icons now display correctly on every computer, including systems without an emoji font.
+
 ## 1.9.5
 - Events with a stopover: the event card shows the full route (e.g. HECA → LLBG → LCLK), and *Route* / *Go to departure* set up the trip with the stopover first. Both legs are checked by the server.
 

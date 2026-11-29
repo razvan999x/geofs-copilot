@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      1.9.5
+// @version      2.0.0
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '1.9.5';
+  const VERSION = '2.0.0';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -386,7 +386,7 @@ function gcrMain() {
       if (settings.atcRole === 'ctrl' && settings.atcStation) setTimeout(openAtcWindow, 500);
       ui.setStatus(L(`Bază de date gata: ${DB.info.size} aeroporturi. Caută după oraș sau nume.`, `Database ready: ${DB.info.size} airports. Search by city or name.`));
       ui.refreshNearest();
-      TRIP.stops = TRIP.stops.filter((x) => DB.airports.has(x.apt));
+      TRIP.stops = TRIP.stops.filter((x) => x.nav || DB.airports.has(x.apt));
       if (TRIP.stops.length) applyTripTarget();
     } catch (e) {
       DB.error = e; console.error('[GeoFS Copilot]', e);
@@ -510,6 +510,7 @@ function gcrMain() {
     // escale doar de survolat (fără aterizare) înainte de destinația curentă
     let fromLat = lat, fromLon = lon;
     if (typeof tripVias === 'function') tripVias().forEach((s) => {
+      if (s.nav) { legs.push({ name: s.nav.ident, lat: s.nav.lat, lon: s.nav.lon, alt: fafAlt, via: true }); fromLat = s.nav.lat; fromLon = s.nav.lon; return; }
       const a = DB.info.get(s.apt); const rw = DB.airports.get(s.apt);
       const la = a ? a.lat : rw && rw[0].lat, lo = a ? a.lon : rw && rw[0].lon; if (la == null) return;
       legs.push({ name: aptName(s.apt), lat: la, lon: lo, alt: fafAlt, via: true }); fromLat = la; fromLon = lo;
@@ -1121,7 +1122,7 @@ function gcrMain() {
         for (const h of [2500, 1000, 500, 100, 50, 40, 30, 20, 10]) {
           if (LA.lastAgl != null && LA.lastAgl > h && agl <= h) {
             const words = { 2500: 'Twenty five hundred', 1000: 'One thousand', 500: 'Five hundred', 100: 'One hundred' };
-            say(words[h] || String(h), 1500);
+            if (!quietCallouts()) say(words[h] || String(h), 1500);
             if (h === 500 && st && Math.abs(st.locDots) < 1 && Math.abs(st.gsDots) < 1 && Math.abs((v.kias || 0) - AP.vapp) < 15) ui.toast(L('500 ft – STABILIZAT ✔', '500 ft – STABILIZED ✔'));
             if (h === 500 && st && st.distBefore > 0 && st.distBefore < 4 * NM && (Math.abs(st.locDots) > 1 || Math.abs(st.gsDots) > 1)) { ui.toast(L('500 ft – NESTABILIZAT: ia în calcul ratarea (GO AROUND)', '500 ft – UNSTABLE: consider a GO AROUND')); say('Unstable, go around'); }
           }
@@ -1129,7 +1130,7 @@ function gcrMain() {
       }
     }
     LA.lastAgl = agl;
-    w.forEach((x) => say(x[0]));
+    if (!quietCallouts()) w.forEach((x) => say(x[0]));
     LA.warnings = w;
 
     // ------ detectare aterizare + scor ------
@@ -1547,6 +1548,8 @@ function gcrMain() {
       el('div', { class: 'gcr-row' }, el('label', { style: 'min-width:0' }, autoTo, L(' Decolare automată', ' Automatic takeoff')), el('span', { class: 'gcr-muted' }, L('· escală', '· stopover')), stopSec, el('span', { class: 'gcr-muted' }, 's')),
       el('div', { class: 'gcr-row' }, btnRwy),
       el('div', { class: 'gcr-row' }, el('label', {}, L('Croazieră', 'Cruise')), crzAlt, el('span', { class: 'gcr-muted' }, 'ft'), crzSpd, el('span', { class: 'gcr-muted' }, L('kt (gol = automat)', 'kt (empty = auto)'))),
+      el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm', title: L('Adaugă radiofaruri VOR de-a lungul drumului, ca pe o rută reală', 'Add VOR beacons along the way, like a real route'), onclick: () => planVorRoute() }, '📡 ' + L('Rută prin VOR-uri', 'Route via VORs')),
+        el('button', { class: 'gcr-btn sm', onclick: () => clearVorRoute() }, L('Direct', 'Direct'))),
       el('div', { class: 'gcr-row', style: 'margin-top:6px' }, btnFull),
       el('div', { class: 'gcr-row' }, btnApp, btnTp),
       route,
@@ -1555,7 +1558,7 @@ function gcrMain() {
       here,
       el('div', { class: 'gcr-row' }, q, go), results,
       el('div', { class: 'gcr-row', style: 'margin-top:8px' }, el('b', {}, L('Idei de destinații', 'Destination ideas')), band, more), sugg,
-      tripBox, dest, plan,
+      tripBox, dest, metarBox(), plan,
       el('div', { class: 'gcr-row', style: 'margin-top:8px' }, btnClear, btnLoad),
       status,
     );
@@ -1634,7 +1637,7 @@ function gcrMain() {
       if (near && TRIP.from === 0) tripBox.append(el('div', { class: 'gcr-stop done' }, el('span', { class: 'n' }, '⬤'), el('span', { style: 'flex:1' }, L('Plecare: ', 'Departure: ') + aptName(near.apt))));
       let prev = near ? [near.a.lat, near.a.lon] : [lat, lon], total = 0;
       TRIP.stops.forEach((st, i) => {
-        const a = DB.info.get(st.apt);
+        const a = st.nav ? { lat: st.nav.lat, lon: st.nav.lon } : DB.info.get(st.apt);
         const leg = a ? distM(prev[0], prev[1], a.lat, a.lon) / NM : 0; if (a) prev = [a.lat, a.lon];
         if (i >= TRIP.from) total += leg;
         const last = i === TRIP.stops.length - 1, done = i < TRIP.from;
@@ -1642,8 +1645,8 @@ function gcrMain() {
         const B = (t, fn, title) => el('button', { class: 'gcr-btn sm', title, onclick: (e) => { e.stopPropagation(); fn(); } }, t);
         tripBox.append(el('div', { class: 'gcr-stop' + (done ? ' done' : '') + (i === tgt ? ' cur' : '') },
           el('span', { class: 'n' }, done ? '✓' : String(i + 1)),
-          el('span', { style: 'flex:1;min-width:0' }, el('b', {}, aptName(st.apt)), el('span', { class: 'gcr-muted' }, ` · ${leg.toFixed(0)} NM · `),
-            last || done ? el('span', { class: 'gcr-muted' }, label) : el('a', { href: '#', class: 'gcr-link', onclick: (e) => { e.preventDefault(); toggleStopMode(i); } }, label)),
+          el('span', { style: 'flex:1;min-width:0' }, el('b', {}, st.nav ? `📡 ${st.nav.ident}${st.nav.freq ? ' ' + st.nav.freq.toFixed(2) : ''}` : aptName(st.apt)), el('span', { class: 'gcr-muted' }, ` · ${leg.toFixed(0)} NM · `),
+            last || done || st.nav ? el('span', { class: 'gcr-muted' }, st.nav ? L('radiofar VOR', 'VOR beacon') : label) : el('a', { href: '#', class: 'gcr-link', onclick: (e) => { e.preventDefault(); toggleStopMode(i); } }, label)),
           done ? null : B('↑', () => moveStop(i, -1), L('mută mai devreme', 'move earlier')), done ? null : B('↓', () => moveStop(i, 1), L('mută mai târziu', 'move later')), B('✕', () => removeStop(i), L('șterge', 'remove'))));
       });
       tripBox.append(el('div', { class: 'gcr-muted', style: 'margin-top:3px' }, `${L('Total rămas', 'Remaining')}: ~${total.toFixed(0)} NM · ${TRIP.stops.slice(TRIP.from).filter((x, k, arr) => x.mode !== 'via' && k < arr.length - 1).length} ${L('escale cu aterizare', 'landing stopovers')}`));
@@ -1871,7 +1874,7 @@ function gcrMain() {
         ['Shift+S', L('spoilere', 'spoilers')], ['Shift+E', L('motoare pornit/oprit', 'engines on/off')], ['Shift+C', L('cameră următoare', 'next camera')], ['Shift+X', L('ultima aterizare', 'last landing')], ['Shift+Y / U', L('ATC: accept / refuz', 'ATC: accept / unable')],
       ].map(([k, d]) => `<div><span class="gcr-kbd">${k}</span> ${d}</div>`).join('') }),
       el('b', { style: 'display:block;margin-top:8px' }, L('Ultimele aterizări', 'Recent landings')), hist,
-      about, adminLoginBox(),
+      about, v2SettingsBox(), adminLoginBox(),
     );
     ui.renderHist = () => {
       const h = store.get(LS_LANDINGS, []);
@@ -2193,15 +2196,15 @@ function gcrMain() {
         const [px, py] = toXY(t.lat, t.lon);
         const a = t.hdg * D2R - rot;
         x.save(); x.translate(px, py); x.rotate(a);
-        x.fillStyle = t.cp ? '#ffd54f' : t.ai ? 'rgba(128,203,196,.55)' : 'rgba(220,230,240,.85)';
+        x.fillStyle = t.ev ? '#e040fb' : t.cp ? '#ffd54f' : t.ai ? 'rgba(128,203,196,.55)' : 'rgba(220,230,240,.85)';
         x.beginPath(); x.moveTo(0, t.cp ? -8 : -6); x.lineTo(t.cp ? 5 : 4, t.cp ? 6 : 5); x.lineTo(0, 2.5); x.lineTo(t.cp ? -5 : -4, t.cp ? 6 : 5); x.closePath(); x.fill();
         x.restore();
         if (t.cp) { x.strokeStyle = '#ffd54f'; x.lineWidth = 1.2; x.beginPath(); x.arc(px, py, 10, 0, 7); x.stroke(); }
         if (t.cp || (!t.ai && settings.ndRange <= 40)) {
           const dAlt = Math.round((t.altM / FT - myAltFt) / 100);
           x.font = t.cp ? 'bold 10px system-ui' : '9px system-ui';
-          x.fillStyle = t.cp ? '#ffe082' : 'rgba(220,230,240,.8)';
-          x.fillText((t.cp ? '★ ' : '') + t.cs.slice(0, 14), px + 9, py - 3);
+          x.fillStyle = t.ev ? '#f3b6ff' : t.cp ? '#ffe082' : 'rgba(220,230,240,.8)';
+          x.fillText((t.ev ? '📅 ' : t.cp ? '★ ' : '') + t.cs.slice(0, 14), px + 9, py - 3);
           x.fillText((dAlt >= 0 ? '+' : '') + String(Math.abs(dAlt)).padStart(2, '0') + (dAlt >= 0 ? '' : '↓'), px + 9, py + 8);
         }
       });
@@ -2484,7 +2487,7 @@ function gcrMain() {
       const u = users[id]; const lu = u && u.lastUpdate; if (!lu || !lu.co) continue;
       out.push({ id, cs: u.callsign || (u.isTraffic ? 'TFC' : '?'), lat: lu.co[0], lon: lu.co[1], altM: lu.co[2], hdg: norm360(lu.co[3] || 0),
         kias: (lu.st && lu.st.as) || 0, gear: lu.st ? !!lu.st.gr : true, ai: !!u.isTraffic, age: Date.now() - (u.lastHeartbeatTime || 0),
-        cp: !u.isTraffic && isCopilot(u, u.callsign), rank: lu.st && typeof lu.st.cp === 'string' && lu.st.cp.split('|')[1] != null ? clamp(+lu.st.cp.split('|')[1] || 0, 0, 6) : null });
+        cp: !u.isTraffic && isCopilot(u, u.callsign), ev: !u.isTraffic && isEventMate(u.callsign), rank: lu.st && typeof lu.st.cp === 'string' && lu.st.cp.split('|')[1] != null ? clamp(+lu.st.cp.split('|')[1] || 0, 0, 6) : null });
     }
     return out;
   }
@@ -3197,6 +3200,7 @@ function gcrMain() {
           MISSION.points ? el('div', { style: 'margin-top:4px' }, ...MISSION.points.map((pt, i) => el('div', { style: pt.done ? 'color:#4cff8f' : i === MISSION.pIdx ? 'color:#ffd54f' : 'opacity:.7' },
             `${pt.done ? '✓' : i === MISSION.pIdx ? '➡' : '·'} ${pt.kind === 'search' ? L('Găsește naufragiatul în zona marcată', 'Find the survivor in the marked zone') : pt.name}` +
             (pt.kind === 'survey' ? ` · ${pt.altFt} ft${pt.dev != null ? ` (±${pt.dev})` : ''}` : pt.kind === 'drop' ? ` · ${pt.minAlt} ft` : '')))) : null,
+          wbLine() ? el('div', { class: 'gcr-muted' }, wbLine()) : null,
           MISSION.stripFt ? el('div', { class: 'gcr-muted' }, L(`Pistă de doar ${MISSION.stripFt} ft – apropiere lentă, aterizează la începutul pistei.`, `Only ${MISSION.stripFt} ft of runway – slow approach, touch down early.`)) : null,
           el('div', { class: 'gcr-row' },
             MISSION.points && nextPoint() ? el('button', { class: 'gcr-btn sm' + (MISSION.steer ? ' ok' : ''), title: L('Pilotul automat ține direcția spre următorul punct', 'The autopilot heads to the next point'), onclick: () => { MISSION.steer = !MISSION.steer; saveMission(); if (MISSION.steer && !geofs.autopilot.on) ui.toast(L('Pornește pilotul automat (tasta A) ca să urmeze direcția.', 'Turn on the autopilot (A key) so it follows the heading.')); ui.renderMissions(); } }, `🧭 ${L('Pilot auto → punct', 'AP → point')}: ${MISSION.steer ? 'ON' : 'OFF'}`) : null,
@@ -3439,12 +3443,12 @@ function gcrMain() {
   async function submitOnline(rec) {
     if (!settings.onlineSync || rec.duration_min < 1) return;
     try {
-      const flight = Object.assign({}, rec); delete flight.track; delete flight.t; delete flight.deadstick;
+      const flight = Object.assign({}, rec); flight.track = (rec.track || []).length > 300 ? decimate(rec.track, 300) : rec.track; delete flight.t; delete flight.deadstick;
       const res = await rpc('submit_flight', { p_key: CAREER.key, p_callsign: myCallsign(), p_flight: flight, p_achievements: Object.keys(CAREER.ach).concat(Object.keys(CAREER.lessons).map((k) => 'lesson_' + k)) });
       CAREER.pilotId = res.pilot_id; CAREER.rankPos = res.rank_pos;
       if (res.xp != null && res.xp > CAREER.xp) CAREER.xp = res.xp; // serverul e sursa de adevăr
       try { streakOnResult(res); } catch (e) { /* */ }
-      try { eventOnResult(res); } catch (e) { /* */ }
+      try { eventOnResult(res); eventFlightCheck(rec, res); } catch (e) { /* */ }
       saveCareer(); rec.online = true; saveLog();
       ui.toast(L(`🌐 Zbor publicat · locul #${res.rank_pos} în clasament`, `🌐 Flight published · #${res.rank_pos} on the leaderboard`), 6000);
       LB.t = 0; ui.renderCareer && ui.renderCareer();
@@ -4179,6 +4183,7 @@ function gcrMain() {
     if (st) setTimeout(() => ui.toast(st.newCountry ? L(`🛂 Țară nouă în pașaport: ${flagOf(st.newCountry)} ${countryName(st.newCountry)}! (${passStats().countries} țări)`, `🛂 New country in your passport: ${flagOf(st.newCountry)} ${countryName(st.newCountry)}! (${passStats().countries} countries)`)
       : L(`🛂 Aeroport nou în pașaport: ${aptName(rec.arr)} (${passStats().airports} aeroporturi)`, `🛂 New airport stamped: ${aptName(rec.arr)} (${passStats().airports} airports)`), 7000), 16000);
     airOnFlight(rec);
+    try { contractOnFlight(rec); } catch (e) { /* */ }
   }
   function checkAchievements18() {
     const ps = passStats();
@@ -4195,6 +4200,7 @@ function gcrMain() {
   /* ---------------- Interfață: secțiunile noi din Carieră și tab-ul Companie ---------------- */
   function careerExtras() {
     const out = [];
+    try { const sc = seasonCard(); if (sc) out.push(sc); const pb = profileBox(); if (pb) out.push(pb); } catch (e) { /* */ }
     const ps = passStats(), st = streakNow();
     // serie
     out.push(el('div', { class: 'gcr-item', style: 'margin-top:6px' }, el('span', {}, `🔥 ${L('Serie', 'Streak')}: `, el('b', {}, `${st.n} ${L(st.n === 1 ? 'zi' : 'zile', st.n === 1 ? 'day' : 'days')}`), el('span', { class: 'gcr-muted' }, ` · ${L('record', 'best')} ${st.best}`)),
@@ -4238,7 +4244,7 @@ function gcrMain() {
             'Buy aircraft, give them routes from your hub, and they earn money even when you are not flying. You unlock routes by flying them yourself first. Earnings pile up for up to 24 hours – come back daily to collect. Good landings raise your reputation, and reputation raises income.')),
           el('div', {}, `${L('Cost', 'Cost')}: `, el('b', {}, money(AIR_COST)), ` · ${L('rang minim', 'minimum rank')}: `, el('b', { style: ok ? '' : 'color:#ff8a80' }, rankName(AIR_MIN_RANK)), ` · ${L('hub', 'hub')}: ${L('aeroportul pe care ești acum', 'the airport you are at now')}`),
           el('div', { class: 'gcr-row', style: 'margin-top:6px' }, name, code, el('button', { class: 'gcr-btn sm ok', onclick: () => foundAirline(name.value, code.value) }, L('Înființează', 'Found')))));
-        box.append(airlinesBoard());
+        box.append(airlinesBoard(), allianceSection());
         return;
       }
       const pend = airPending(), rate = airRate(), hrs = airHours();
@@ -4250,6 +4256,7 @@ function gcrMain() {
         el('div', {}, `${L('De încasat', 'Ready to collect')}: `, el('b', { style: `color:${pend >= 0 ? '#4cff8f' : '#ff8a80'}` }, money(pend)), el('span', { class: 'gcr-muted' }, ` · ${money(rate)}/h · ${hrs.toFixed(1)}/24 h${hrs >= 24 ? L(' – PLIN', ' – FULL') : ''}`)),
         el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm ok', onclick: () => { airCollect(); ui.renderAirline(); ui.renderMissions && ui.renderMissions(); } }, '💰 ' + L('Încasează', 'Collect')),
           el('span', { class: 'gcr-muted' }, `${L('Total câștigat', 'Total earned')}: ${money(AIR.earned || 0)} · ${L('sold', 'balance')} ${money(ECON.balance)}`))));
+      try { const cc = contractCard(); if (cc) box.append(cc); } catch (e) { /* */ }
       // flota
       const dests = airPioneered();
       const fleet = el('div', { class: 'gcr-list', style: 'max-height:none' });
@@ -4277,7 +4284,7 @@ function gcrMain() {
       });
       box.append(el('b', { style: 'display:block;margin-top:8px' }, L('Cumpără avioane', 'Buy aircraft')), shop,
         el('div', { class: 'gcr-muted' }, L('Avioanele fără rută costă întreținere. Misiunile care pleacă sau ajung la hub primesc +10%.', 'Aircraft without a route cost maintenance. Missions to or from your hub pay +10%.')));
-      box.append(airlinesBoard());
+      box.append(airlinesBoard(), allianceSection());
     };
     ui.renderAirline();
   }
@@ -4459,7 +4466,7 @@ function gcrMain() {
       msg,
       el('div', { class: 'gcr-row' }, el('span', { class: 'gcr-muted' }, L('+ bani (opțional):', '+ money (optional):')), gift, el('button', { class: 'gcr-btn sm ok', onclick: send }, '📢 ' + L('Trimite', 'Send'))),
       el('b', { style: 'display:block;margin-top:10px' }, L('Mesaje trimise', 'Sent messages')), sentBox,
-      adminEventsSection(),
+      adminEventsSection(), adminDiscordSection(),
       el('b', { style: 'display:block;margin-top:12px' }, '🔑 ' + L('Parola de administrator', 'Administrator password')),
       el('div', { class: 'gcr-muted' }, L('Cu parola te poți autentifica ca admin pe orice calculator sau browser: Setări → „Autentificare administrator” (jos). Minim 10 caractere.', 'With the password you can log in as admin on any computer or browser: Settings → “Administrator login” (at the bottom). At least 10 characters.')),
       el('div', { class: 'gcr-row' }, pw1, pw2, el('button', { class: 'gcr-btn sm ok', onclick: setPw }, L('Salvează', 'Save'))),
@@ -4576,6 +4583,8 @@ function gcrMain() {
         el('div', {}, [e.dep && e.arr ? `${e.dep} → ${e.via ? e.via + ' → ' : ''}${e.arr}` : e.arr ? `→ ${e.via ? e.via + ' → ' : ''}${e.arr}` : e.dep ? `${L('din', 'from')} ${e.dep}` : L('rută liberă', 'free route'),
           e.via ? '🔁 ' + L('cu escală', 'with stopover') : null,
           e.aircraft ? `✈ ${e.aircraft}` : null, evReward(e) || null, `👥 ${e.going}`].filter(Boolean).join(' · ')),
+        e.dep && DB.loaded && DB.info.get(e.dep) && (evLive(e) || evStart(e) - Date.now() < 3600000) ? el('div', { style: 'color:#b9f6ca' }, (() => { const a = DB.info.get(e.dep), n = playersNear(a.lat, a.lon, 5); return n ? L(`👥 ${n} ${n === 1 ? 'pilot e' : 'piloți sunt'} acum la ${e.dep}`, `👥 ${n} pilot${n === 1 ? ' is' : 's are'} at ${e.dep} right now`) : L(`Nimeni la ${e.dep} încă – fii primul la poartă!`, `Nobody at ${e.dep} yet – be the first at the gate!`); })()) : null,
+        e.joined && EVMATES.set.size ? el('div', { class: 'gcr-muted', style: 'font-size:11px' }, L('Colegii de eveniment apar cu mov 📅 pe harta mobilă.', 'Event mates show up in purple 📅 on the moving map.')) : null,
         e.description ? desc : null,
         e.done ? el('div', { style: 'color:#4cff8f' }, '✓ ' + L('Ai terminat evenimentul!', 'You completed this event!'))
           : el('div', { class: 'gcr-row' },
@@ -4609,6 +4618,7 @@ function gcrMain() {
     const dur = inp(L('Durată (min)', 'Duration (min)'), { type: 'number', min: 30, max: 1440, value: 180, style: 'width:90px' });
     const dep = inp(L('Plecare (ICAO)', 'Departure (ICAO)'), { maxlength: 8, style: 'width:110px' });
     const arr = inp(L('Sosire (ICAO)', 'Arrival (ICAO)'), { maxlength: 8, style: 'width:110px' });
+    const via = inp(L('Escală (opțional)', 'Stopover (optional)'), { maxlength: 8, style: 'width:120px' });
     const ac = inp(L('Avion recomandat (opțional)', 'Suggested aircraft (optional)'), { maxlength: 40 });
     const bonus = inp('XP', { type: 'number', min: 0, max: 500, value: 150, style: 'width:80px' });
     const bmoney = inp('$', { type: 'number', min: 0, max: 1000000, step: 1000, value: 0, style: 'width:100px' });
@@ -4619,10 +4629,13 @@ function gcrMain() {
     when.value = new Date(d0.getTime() - d0.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     const create = async () => {
       if (!when.value) { ui.toast(L('Alege data și ora.', 'Pick a date and time.')); return; }
-      if (DB.loaded && dep.value && !DB.info.get(dep.value.trim().toUpperCase())) { ui.toast(L(`Nu cunosc aeroportul ${dep.value}.`, `Unknown airport ${dep.value}.`)); return; }
-      if (DB.loaded && arr.value && !DB.info.get(arr.value.trim().toUpperCase())) { ui.toast(L(`Nu cunosc aeroportul ${arr.value}.`, `Unknown airport ${arr.value}.`)); return; }
+      const checks = [dep.value, via.value, arr.value].map(eventAirportCheck);
+      const bad = checks.find((c) => !c.ok); if (bad) { ui.toast('⚠ ' + bad.msg, 10000); return; }
+      if (via.value && !arr.value) { ui.toast(L('O escală are nevoie și de o destinație.', 'A stopover also needs a destination.')); return; }
+      const warn = checks.filter((c) => c.warn).map((c) => c.warn);
+      if (warn.length && !(create._ok && Date.now() - create._ok < 8000)) { create._ok = Date.now(); ui.toast('⚠ ' + warn.join(' ') + L(' Apasă din nou „Creează” ca să continui.', ' Press “Create” again to continue.'), 10000); return; }
       try {
-        await rpc('admin_create_event', { p_key: CAREER.key, p_title: title.value, p_desc: desc.value, p_starts: new Date(when.value).toISOString(), p_dep: dep.value || null, p_arr: arr.value || null,
+        await rpc('admin_create_event', { p_key: CAREER.key, p_title: title.value, p_desc: desc.value, p_starts: new Date(when.value).toISOString(), p_dep: dep.value || null, p_via: via.value || null, p_arr: arr.value || null,
           p_aircraft: ac.value || null, p_bonus: +bonus.value || 0, p_money: +bmoney.value || 0, p_duration: +dur.value || 180, p_announce: ann.checked });
         ui.toast(L('📅 Eveniment creat' + (ann.checked ? ' și anunțat tuturor.' : '.'), '📅 Event created' + (ann.checked ? ' and announced to everyone.' : '.')), 6000);
         title.value = ''; desc.value = ''; loadEvents(true);
@@ -4634,14 +4647,15 @@ function gcrMain() {
       if (!up.length) list.append(el('div', { class: 'gcr-item gcr-muted' }, L('Niciun eveniment programat.', 'No events scheduled.')));
       up.forEach((e) => {
         const t = el('b'); t.textContent = e.title;
-        list.append(el('div', { class: 'gcr-item' }, el('div', { style: 'flex:1;min-width:0' }, t, el('div', { class: 'gcr-muted', style: 'font-size:11px' }, `${evWhen(e)} · ${e.dep || '—'} → ${e.arr || '—'} · ${evReward(e) || L('fără bonus', 'no bonus')} · 👥 ${e.going} · ✓ ${e.finished}`)),
+        list.append(el('div', { class: 'gcr-item' }, el('div', { style: 'flex:1;min-width:0' }, t, el('div', { class: 'gcr-muted', style: 'font-size:11px' }, `${evWhen(e)} · ${e.dep || '—'} → ${e.via ? e.via + ' → ' : ''}${e.arr || '—'} · ${evReward(e) || L('fără bonus', 'no bonus')} · 👥 ${e.going} · ✓ ${e.finished}`)),
           el('button', { class: 'gcr-btn sm warn', onclick: async () => { if (e._ask && Date.now() - e._ask < 4000) { try { await rpc('admin_cancel_event', { p_key: CAREER.key, p_id: e.id }); ui.toast(L('Eveniment anulat.', 'Event cancelled.')); loadEvents(true); } catch (err) { ui.toast(err.message); } } else { e._ask = Date.now(); ui.toast(L('Apasă din nou ca să anulezi evenimentul.', 'Press again to cancel the event.')); } } }, L('Anulează', 'Cancel'))));
       });
     };
     wrap.append(el('b', { style: 'display:block;margin-top:12px' }, '📅 ' + L('Creează un eveniment', 'Create an event')),
       el('div', { class: 'gcr-row' }, title),
       el('div', { class: 'gcr-row' }, el('span', {}, L('Start (ora ta):', 'Start (your time):')), when, dur, el('span', { class: 'gcr-muted' }, 'min')),
-      el('div', { class: 'gcr-row' }, dep, el('span', {}, '→'), arr, el('span', { class: 'gcr-muted' }, L('(goale = liber)', '(empty = any)'))),
+      el('div', { class: 'gcr-row' }, dep, el('span', {}, '→'), via, el('span', {}, '→'), arr),
+      el('div', { class: 'gcr-muted', style: 'font-size:11px' }, L('Câmpuri goale = rută liberă. Aeroporturile se verifică automat înainte de creare.', 'Empty fields = free route. Airports are checked automatically before the event is created.')),
       el('div', { class: 'gcr-row' }, ac),
       el('div', { class: 'gcr-row' }, el('span', {}, L('Bonus:', 'Bonus:')), bonus, el('span', { class: 'gcr-muted' }, 'XP'), el('span', {}, '+ $'), bmoney, el('span', { class: 'gcr-muted' }, L('(0 = fără)', '(0 = none)'))),
       desc,
@@ -4651,6 +4665,361 @@ function gcrMain() {
     ui.renderAdminEvents();
     return wrap;
   }
+
+  /* =====================================================================
+   *  2.0 · iconițe peste tot · GeoFS 4 · evenimente mai clare · sezoane și ligi · profil
+   *        reluarea zborului · contracte și alianțe · METAR · rute prin VOR · greutate și centraj
+   * ===================================================================== */
+
+  /* ---------------- Iconițe (emoji) vizibile pe orice sistem ---------------- */
+  (function loadEmojiFont() {
+    try {
+      if (document.getElementById('gcr-emoji-font')) return;
+      const l = document.createElement('link'); l.id = 'gcr-emoji-font'; l.rel = 'stylesheet';
+      l.href = 'https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap';
+      document.head.appendChild(l);
+      const st = document.createElement('style'); st.id = 'gcr-emoji-css';
+      st.textContent = 'html body #gcr-panel,html body #gcr-toast,html body #gcr-notice,html body #gcr-update,html body #gcr-guide,html body #gcr-landing,html body #gcr-emerg,html body #gcr-hud .gcr-emo{font-family:system-ui,"Segoe UI",Roboto,Ubuntu,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji"}';
+      document.head.appendChild(st);
+    } catch (e) { /* */ }
+  })();
+
+  /* ---------------- GeoFS 4 ---------------- */
+  const geofsMajor = () => { const v = parseFloat(window.geofs && geofs.version); return isFinite(v) ? v : 3; };
+  const onV4 = () => geofsMajor() >= 4;
+  /** Pe GeoFS 4 jocul are propriul GPWS și propriile anunțuri: nu le dublăm vocal (avertizările vizuale rămân). */
+  const quietCallouts = () => onV4() && settings.v4Callouts !== 'plugin';
+
+  /** Admin: canalul de Discord unde se postează automat evenimentele, aterizările perfecte și pilotul săptămânii. */
+  function adminDiscordSection() {
+    const wrap = el('div', { style: 'margin-top:12px' });
+    const st = el('span', { class: 'gcr-muted' }, '…');
+    const url = el('input', { type: 'password', placeholder: 'https://discord.com/api/webhooks/…', style: 'flex:1;min-width:0', autocomplete: 'off' });
+    const refresh = async () => { try { const r = await rpc('admin_discord_status', { p_key: CAREER.key }); st.textContent = r.enabled ? L('🟢 conectat', '🟢 connected') : L('⚪ neconectat', '⚪ not connected'); } catch (e) { st.textContent = ''; } };
+    const save = async (v) => {
+      try { const r = await rpc('admin_set_discord', { p_key: CAREER.key, p_url: v }); url.value = ''; ui.toast(r.enabled ? L('💬 Discord conectat – a apărut un mesaj de test în canal.', '💬 Discord connected – a test message was posted in the channel.') : L('Discord deconectat.', 'Discord disconnected.'), 7000); refresh(); }
+      catch (e) { ui.toast(L('Nu s-a salvat: ', 'Not saved: ') + e.message, 7000); }
+    };
+    wrap.append(el('div', { class: 'gcr-row', style: 'justify-content:space-between' }, el('b', {}, '💬 Discord'), st),
+      el('div', { class: 'gcr-muted', style: 'font-size:11px' }, L('În Discord: Setările canalului → Integrări → Webhook-uri → Webhook nou → Copiază URL-ul. Se postează automat: evenimentele noi, cine termină un eveniment, aterizările perfecte (scor 97+) și pilotul săptămânii (lunea).', 'In Discord: channel settings → Integrations → Webhooks → New webhook → Copy URL. Posted automatically: new events, who completes an event, perfect landings (score 97+) and the pilot of the week (Mondays).')),
+      el('div', { class: 'gcr-row' }, url, el('button', { class: 'gcr-btn sm ok', onclick: () => save(url.value) }, L('Conectează', 'Connect')), el('button', { class: 'gcr-btn sm', onclick: () => save('') }, L('Deconectează', 'Disconnect'))));
+    refresh();
+    return wrap;
+  }
+  function v2SettingsBox() {
+    const box = el('div', { style: 'margin-top:8px' });
+    const sel = el('select', {}, el('option', { value: 'geofs' }, L('doar ale GeoFS (recomandat)', 'GeoFS only (recommended)')), el('option', { value: 'plugin' }, L('și ale pluginului', 'plugin too')));
+    sel.value = settings.v4Callouts === 'plugin' ? 'plugin' : 'geofs';
+    sel.addEventListener('change', () => { settings.v4Callouts = sel.value; saveSettings(); });
+    const wb = el('input', { type: 'checkbox' }); wb.checked = settings.weightBalance !== false;
+    wb.addEventListener('change', () => { settings.weightBalance = wb.checked; saveSettings(); wbTick(true); });
+    box.append(
+      el('div', { class: 'gcr-row' }, el('span', {}, L('Anunțuri vocale pe GeoFS 4:', 'Voice callouts on GeoFS 4:')), sel),
+      el('div', { class: 'gcr-muted', style: 'font-size:11px' }, onV4() ? L(`Rulezi GeoFS ${geofs.version}: GPWS-ul și copilotul jocului sunt active, așa că pluginul nu le repetă vocal.`, `You are running GeoFS ${geofs.version}: the game's own GPWS and co-pilot are active, so the plugin does not repeat them out loud.`)
+        : L('Se aplică doar pe GeoFS 4 (beta), care are propriul GPWS.', 'Only applies on GeoFS 4 (beta), which has its own GPWS.')),
+      el('label', { style: 'display:block;margin-top:6px' }, wb, ' ', L('Încărcătura misiunilor schimbă greutatea avionului', 'Mission payload changes the aircraft weight')));
+    return box;
+  }
+
+  /* ---------------- Greutate și centraj ---------------- */
+  const WB = { applied: 0, base: null, inst: null };
+  function payloadKg() {
+    if (!MISSION || !(MISSION.state === 'ready' || MISSION.state === 'flying')) return 0;
+    return MISSION.isPax ? (MISSION.load || 0) * 90 : (MISSION.load || 0);
+  }
+  /** Adaugă masa pasagerilor/mărfii la corpul rigid al avionului (max. +25% din masa de bază). */
+  function wbTick(force) {
+    try {
+      const ac = sim.ac(), rb = ac && ac.rigidBody, def = ac && ac.definition;
+      if (!rb || typeof rb.setMassProps !== 'function' || !def || !def.mass) return;
+      if (WB.inst !== ac) { WB.inst = ac; WB.base = def.mass; WB.applied = 0; }
+      const want = settings.weightBalance === false ? 0 : Math.min(payloadKg(), WB.base * 0.25);
+      if (!force && Math.abs(want - WB.applied) < 1 && Math.abs((rb.mass || 0) - (WB.base + WB.applied)) < 1) return;
+      rb.setMassProps(WB.base + want, def.tensorFactor);
+      WB.applied = want;
+    } catch (e) { /* motor fizic diferit: ignorăm */ }
+  }
+  function wbLine() {
+    const kg = payloadKg(); if (!kg || settings.weightBalance === false || !WB.base) return null;
+    return `⚖️ ${L('Încărcătură', 'Payload')} ${Math.round(kg).toLocaleString('en-US')} kg (+${Math.round((Math.min(kg, WB.base * 0.25) / WB.base) * 100)}% ${L('greutate', 'weight')})`;
+  }
+
+  /* ---------------- Evenimente: cine e la plecare, colegii pe hartă, motivul când nu se numără ---------------- */
+  function playersNear(lat, lon, nm) {
+    let n = 0; const users = (window.multiplayer && multiplayer.users) || {};
+    for (const id in users) { const u = users[id], lu = u && u.lastUpdate; if (!lu || !lu.co || u.isTraffic) continue; if (Date.now() - (u.lastHeartbeatTime || Date.now()) > 30000) continue; if (distM(lat, lon, lu.co[0], lu.co[1]) < nm * NM) n++; }
+    return n;
+  }
+  const EVMATES = { t: 0, set: new Set(), busy: false };
+  async function loadEventMates() {
+    if (EVMATES.busy || Date.now() - EVMATES.t < 120000 || !EVENTS.data) return;
+    const e = EVENTS.data.upcoming.find((x) => x.joined && (evLive(x) || evStart(x) - Date.now() < 2 * 3600000));
+    if (!e) { EVMATES.set = new Set(); return; }
+    EVMATES.busy = true; EVMATES.t = Date.now();
+    try { const d = await rpc('get_event', { p_id: e.id }); EVMATES.set = new Set((d && d.going || []).map((g) => String(g.callsign || '').toLowerCase())); } catch (x) { /* */ } finally { EVMATES.busy = false; }
+  }
+  const isEventMate = (cs) => !!cs && EVMATES.set.size > 0 && EVMATES.set.has(String(cs).toLowerCase());
+  /** Zborul s-a terminat în timpul unui eveniment la care ești înscris, dar nu a fost numărat: spune de ce. */
+  function eventFlightCheck(rec, res) {
+    if (!EVENTS.data || (res && res.event)) return;
+    const e = EVENTS.data.upcoming.find((x) => x.joined && !x.done && (evLive(x) || (Date.now() > evStart(x) - 30 * 60000 && Date.now() < evEnd(x) + 5 * 60000)));
+    if (!e) return;
+    const took = rec.t || (Date.now() - rec.duration_min * 60000);
+    let msg = null;
+    if (e.via && rec.arr === e.via) msg = L(`✓ Escala la ${e.via} e înregistrată. Acum zboară mai departe la ${e.arr}.`, `✓ Stopover at ${e.via} recorded. Now fly on to ${e.arr}.`);
+    else if (Date.now() > evEnd(e)) msg = L(`Zborul s-a încheiat după sfârșitul evenimentului „${e.title}”.`, `The flight ended after the event “${e.title}” had finished.`);
+    else if (took < evStart(e) - 30 * 60000) msg = L(`Ai decolat cu mai mult de 30 de minute înainte de start – zborul nu se numără pentru „${e.title}”.`, `You took off more than 30 minutes before the start – this flight does not count for “${e.title}”.`);
+    else if (e.arr && !rec.arr) msg = L(`Nu am putut identifica aeroportul unde ai aterizat. Destinația evenimentului e ${e.arr}.`, `The landing airport could not be identified. The event destination is ${e.arr}.`);
+    else if (e.arr && rec.arr !== e.arr) msg = L(`Ai aterizat la ${rec.arr}, dar destinația evenimentului e ${e.arr}${e.via ? ` (prin ${e.via})` : ''}.`, `You landed at ${rec.arr}, but the event destination is ${e.arr}${e.via ? ` (via ${e.via})` : ''}.`);
+    else if (e.via && rec.dep !== e.via) msg = L(`Lipsește escala: aterizează întâi la ${e.via}, apoi zboară la ${e.arr}.`, `Stopover missing: land at ${e.via} first, then fly to ${e.arr}.`);
+    else if (e.dep && rec.dep !== e.dep && !e.via) msg = L(`Evenimentul pleacă din ${e.dep}, iar tu ai decolat din ${rec.dep || 'alt loc'}.`, `The event departs from ${e.dep}, but you took off from ${rec.dep || 'somewhere else'}.`);
+    if (msg) setTimeout(() => ui.toast('📅 ' + msg, 12000), 10000);
+  }
+  /** Verifică aeroportul înainte să creezi un eveniment: trebuie recunoscut de plugin. */
+  function eventAirportCheck(code) {
+    if (!code) return { ok: true };
+    const c = code.trim().toUpperCase();
+    if (!DB.loaded) return { ok: true };
+    const rws = DB.airports.get(c);
+    if (!DB.info.get(c) || !rws || !rws.length) return { ok: false, msg: L(`${c}: pluginul nu cunoaște acest aeroport – jucătorii n-ar putea termina evenimentul.`, `${c}: the plugin does not know this airport – players could not complete the event.`) };
+    if (rws.every((r) => r.approx)) return { ok: true, warn: L(`${c}: poziția pistei e doar aproximativă – aterizarea contează, dar fără scor de precizie.`, `${c}: the runway position is only approximate – landings count, but without a precision score.`) };
+    return { ok: true };
+  }
+
+  /* ---------------- Sezoane și ligi ---------------- */
+  const LEAGUES = { bronze: ['🥉', 'Bronz', 'Bronze', '#cd7f32'], silver: ['🥈', 'Argint', 'Silver', '#cfd8dc'], gold: ['🥇', 'Aur', 'Gold', '#ffd54f'], platinum: ['💠', 'Platină', 'Platinum', '#80deea'], diamond: ['💎', 'Diamant', 'Diamond', '#b388ff'] };
+  const leagueTxt = (k) => { const g = LEAGUES[k] || LEAGUES.bronze; return `${g[0]} ${L(g[1], g[2])}`; };
+  const SEASON = { t: 0, data: null };
+  async function loadSeason() {
+    if (!settings.onlineSync || !CAREER.pilotId || Date.now() - SEASON.t < 180000) return;
+    SEASON.t = Date.now();
+    try { SEASON.data = await rpc('get_my_season', { p_key: CAREER.key }); } catch (e) { /* */ }
+    ui.tab === 'car' && ui.renderCareer && ui.renderCareer();
+  }
+  function seasonCard() {
+    loadSeason();
+    const s = SEASON.data; if (!s) return null;
+    const month = new Date().toLocaleString(settings.lang === 'ro' ? 'ro-RO' : 'en-GB', { month: 'long', timeZone: 'UTC' });
+    const next = { bronze: 1000, silver: 3000, gold: 7000, platinum: 15000 }[s.league];
+    const days = Math.max(0, Math.ceil((Date.parse(s.end + 'T23:59:59Z') - Date.now()) / 86400000));
+    return el('div', { class: 'gcr-fuel', style: `margin-top:8px;border-color:${(LEAGUES[s.league] || LEAGUES.bronze)[3]}` },
+      el('div', { class: 'gcr-row', style: 'justify-content:space-between' }, el('b', {}, `🏅 ${L('Sezonul', 'Season')} ${month}`), el('a', { href: ONLINE.site + '#/leaderboard/season', target: '_blank', rel: 'noopener', class: 'gcr-link' }, L('clasament →', 'ranking →'))),
+      el('div', {}, el('b', { style: 'font-size:15px' }, leagueTxt(s.league)), ` · ${Number(s.xp).toLocaleString('en-US')} XP` + (s.pos ? ` · #${s.pos} ${L('din', 'of')} ${s.players}` : '')),
+      el('div', { class: 'gcr-muted' }, (next ? L(`Încă ${(next - s.xp).toLocaleString('en-US')} XP până la liga următoare. `, `${(next - s.xp).toLocaleString('en-US')} XP to the next league. `) : '') +
+        L(`Se termină în ${days} zile · primii 3 primesc insigna de sezon.`, `Ends in ${days} days · the top 3 earn the season badge.`)));
+  }
+
+  /* ---------------- Profil de pilot ---------------- */
+  const AVATARS = ['✈️', '🛩️', '🚁', '🪂', '🦅', '🐧', '🦉', '🐺', '🦊', '🐉', '🚀', '🌍', '⭐', '🔥', '⚡', '🎯'];
+  function profileBox() {
+    const box = el('div', { class: 'gcr-fuel', style: 'margin-top:8px' });
+    if (!settings.onlineSync) return null;
+    if (!CAREER.pilotId) { box.append(el('b', {}, '🪪 ' + L('Profilul tău', 'Your profile')), el('div', { class: 'gcr-muted' }, L('Publică un zbor ca să-ți poți personaliza profilul de pe site.', 'Publish a flight to customise your profile on the website.'))); return box; }
+    const prof = CAREER.profile || {};
+    let pick = prof.avatar || '';
+    const row = el('div', { style: 'display:flex;flex-wrap:wrap;gap:3px;margin:4px 0' });
+    const paint = () => row.querySelectorAll('button').forEach((b) => { b.style.outline = b.dataset.a === pick ? '2px solid #e040fb' : 'none'; });
+    AVATARS.forEach((a) => row.append(el('button', { class: 'gcr-btn sm', 'data-a': a, style: 'font-size:16px;padding:2px 5px', onclick: () => { pick = pick === a ? '' : a; paint(); } }, a)));
+    paint();
+    const bio = el('input', { maxlength: 160, placeholder: L('Câteva cuvinte despre tine (ex. „Pilot de A320, iubesc Alpii”)', 'A few words about you (e.g. “A320 pilot, I love the Alps”)'), style: 'flex:1;min-width:0', value: prof.bio || '' });
+    const save = async () => {
+      try { await rpc('set_profile', { p_key: CAREER.key, p_bio: bio.value, p_avatar: pick }); CAREER.profile = { avatar: pick, bio: bio.value }; saveCareer(); ui.toast(L('🪪 Profil salvat.', '🪪 Profile saved.')); }
+      catch (e) { ui.toast(L('Nu s-a salvat: ', 'Not saved: ') + e.message); }
+    };
+    box.append(el('div', { class: 'gcr-row', style: 'justify-content:space-between' }, el('b', {}, '🪪 ' + L('Profilul tău', 'Your profile')),
+        el('a', { href: `${ONLINE.site}#/pilot/${CAREER.pilotId}`, target: '_blank', rel: 'noopener', class: 'gcr-link' }, L('vezi pe site →', 'view on the website →'))),
+      el('div', { class: 'gcr-muted' }, L('Avatar:', 'Avatar:')), row, el('div', { class: 'gcr-row' }, bio, el('button', { class: 'gcr-btn sm ok', onclick: save }, L('Salvează', 'Save'))));
+    return box;
+  }
+
+  /* ---------------- Contracte săptămânale pentru companie ---------------- */
+  const isoWeek = (t) => { const d = new Date(t || Date.now()); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day); return d.toISOString().slice(0, 10); };
+  function airContract() {
+    if (!AIR) return null;
+    const wk = isoWeek();
+    if (!AIR.contract || AIR.contract.week !== wk) {
+      const dests = airPioneered();
+      let to = dests.length ? dests[Math.floor(Math.random() * dests.length)] : null;
+      if (!to && DB.loaded) { const h = DB.info.get(AIR.hub); const c = h ? nearestAirports(h.lat, h.lon, 15).filter((x) => x.apt !== AIR.hub && x.d > 40 * NM) : []; if (c.length) to = c[Math.floor(Math.random() * c.length)].apt; }
+      if (!to) return null;
+      const need = 3 + Math.floor(Math.random() * 3);
+      const h = DB.info.get(AIR.hub), d = DB.info.get(to), nm = h && d ? distM(h.lat, h.lon, d.lat, d.lon) / NM : 150;
+      AIR.contract = { week: wk, to, need, done: 0, reward: Math.round((8000 + nm * 60 * need) * payMul() / 500) * 500, paid: false };
+      saveAir();
+    }
+    return AIR.contract;
+  }
+  function contractOnFlight(rec) {
+    const c = AIR && AIR.contract; if (!c || c.paid || c.week !== isoWeek()) return;
+    if ((rec.dep === AIR.hub && rec.arr === c.to) || (rec.dep === c.to && rec.arr === AIR.hub)) {
+      c.done++;
+      if (c.done >= c.need) {
+        c.paid = true; ECON.balance += c.reward; ECON.earned += c.reward; saveEcon();
+        AIR.rep = clamp((AIR.rep == null ? 50 : AIR.rep) + 5, 0, 100);
+        setTimeout(() => ui.toast(L(`📑 Contract îndeplinit: ${AIR.hub} ↔ ${c.to} ×${c.need}! +${money(c.reward)} și +5 reputație.`, `📑 Contract completed: ${AIR.hub} ↔ ${c.to} ×${c.need}! +${money(c.reward)} and +5 reputation.`), 10000), 22000);
+      } else setTimeout(() => ui.toast(L(`📑 Contract: ${c.done}/${c.need} zboruri ${AIR.hub} ↔ ${c.to}.`, `📑 Contract: ${c.done}/${c.need} flights ${AIR.hub} ↔ ${c.to}.`), 7000), 22000);
+      saveAir();
+    }
+  }
+  function contractCard() {
+    const c = airContract(); if (!c) return null;
+    const days = Math.max(0, Math.ceil((Date.parse(c.week + 'T00:00:00Z') + 7 * 86400000 - Date.now()) / 86400000));
+    return el('div', { class: 'gcr-destcard', style: `border-color:${c.paid ? '#4cff8f' : '#40c4ff'}` },
+      el('div', { class: 'gcr-muted', style: 'font-size:11px' }, `📑 ${L('CONTRACTUL SĂPTĂMÂNII', 'CONTRACT OF THE WEEK')} · ${L('încă', 'ends in')} ${days} ${L('zile', 'days')}`),
+      el('div', { style: 'font-weight:700' }, L(`Zboară de ${c.need} ori ${AIR.hub} ↔ ${c.to} (${DB.loaded ? aptName(c.to) : c.to})`, `Fly ${AIR.hub} ↔ ${c.to} (${DB.loaded ? aptName(c.to) : c.to}) ${c.need} times`)),
+      el('div', { class: 'gcr-bar', style: 'margin:5px 0 3px' }, el('div', { style: `width:${Math.round((Math.min(c.done, c.need) / c.need) * 100)}%;background:#40c4ff` })),
+      el('div', {}, c.paid ? L(`✓ Îndeplinit – ai primit ${money(c.reward)}. Contract nou luni.`, `✓ Completed – you received ${money(c.reward)}. New contract on Monday.`) : L(`${c.done}/${c.need} · recompensă ${money(c.reward)} + 5 reputație`, `${c.done}/${c.need} · reward ${money(c.reward)} + 5 reputation`)),
+      !c.paid ? el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm', onclick: () => setSingleDestination(sim.onGround() && nearestAirports(...sim.lla().slice(0, 2), 1)[0] && nearestAirports(...sim.lla().slice(0, 2), 1)[0].apt === c.to ? AIR.hub : c.to) }, '🧭 ' + L('Setează traseul', 'Set the route'))) : null);
+  }
+
+  /* ---------------- Alianțe ---------------- */
+  const ALLY = { t: 0, mine: undefined, list: [], busy: false };
+  async function loadAlly(force) {
+    if (!settings.onlineSync || ALLY.busy || (!force && Date.now() - ALLY.t < 120000)) return;
+    ALLY.busy = true; ALLY.t = Date.now();
+    try {
+      ALLY.mine = CAREER.pilotId ? await rpc('my_alliance', { p_key: CAREER.key }) : null;
+      const l = await rpc('get_alliances', { p_limit: 5 }); ALLY.list = Array.isArray(l) ? l : [];
+    } catch (e) { /* */ } finally { ALLY.busy = false; }
+    ui.tab === 'air' && ui.renderAirline && ui.renderAirline();
+  }
+  function allianceSection() {
+    const wrap = el('div', { style: 'margin-top:10px' });
+    if (!settings.onlineSync) return wrap;
+    loadAlly(false);
+    wrap.append(el('b', { style: 'display:block' }, '🤝 ' + L('Alianță', 'Alliance')));
+    if (!CAREER.pilotId) { wrap.append(el('div', { class: 'gcr-muted' }, L('Publică un zbor ca să poți intra într-o alianță.', 'Publish a flight to join an alliance.'))); return wrap; }
+    const act = async (fn, args, ok) => { try { const r = await rpc(fn, Object.assign({ p_key: CAREER.key }, args)); ALLY.mine = fn === 'leave_alliance' ? null : r; ui.toast(ok); ALLY.t = 0; loadAlly(true); } catch (e) { ui.toast(e.message, 7000); } };
+    const m = ALLY.mine;
+    if (m && m.id) {
+      wrap.append(el('div', { class: 'gcr-destcard' },
+        el('div', { style: 'font-weight:800;font-size:15px' }, `🤝 ${m.name} [${m.code}]`),
+        el('div', { class: 'gcr-muted' }, L(`${m.members} piloți · ${Number(m.season_xp).toLocaleString('en-US')} XP luna asta · companii în valoare de ${money(m.airline_value)}`, `${m.members} pilots · ${Number(m.season_xp).toLocaleString('en-US')} XP this month · airlines worth ${money(m.airline_value)}`)),
+        el('div', { style: 'margin:4px 0' }, ...(m.list || []).map((x) => el('div', {}, `${x.avatar || '👤'} ${x.callsign}${x.airline ? ' · ' + x.airline : ''} · ${Number(x.season_xp).toLocaleString('en-US')} XP`))),
+        el('div', {}, L('Cod de invitație: ', 'Invite code: '), el('b', { style: 'font-size:15px;letter-spacing:2px;user-select:all' }, m.invite || '—'), el('span', { class: 'gcr-muted' }, L(' – dă-l prietenilor (max. 10 piloți)', ' – share it with friends (up to 10 pilots)'))),
+        el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm warn', onclick: () => { if (m._ask && Date.now() - m._ask < 4000) act('leave_alliance', {}, L('Ai ieșit din alianță.', 'You left the alliance.')); else { m._ask = Date.now(); ui.toast(L('Apasă din nou ca să ieși.', 'Press again to leave.')); } } }, L('Ieși din alianță', 'Leave the alliance')))));
+    } else {
+      const nm = el('input', { placeholder: L('Numele alianței', 'Alliance name'), maxlength: 30, style: 'flex:1;min-width:0' });
+      const cd = el('input', { placeholder: L('Cod', 'Code'), maxlength: 4, style: 'width:56px' });
+      const inv = el('input', { placeholder: L('Cod de invitație', 'Invite code'), maxlength: 8, style: 'flex:1;min-width:0;text-transform:uppercase' });
+      wrap.append(el('div', { class: 'gcr-muted' }, L('Până la 10 piloți își adună XP-ul lunii și valoarea companiilor într-un clasament comun.', 'Up to 10 pilots add up their monthly XP and airline value in a shared ranking.')),
+        el('div', { class: 'gcr-row' }, nm, cd, el('button', { class: 'gcr-btn sm ok', onclick: () => act('create_alliance', { p_name: nm.value, p_code: cd.value }, L('🤝 Alianță creată! Dă codul de invitație prietenilor.', '🤝 Alliance created! Share the invite code with your friends.')) }, L('Creează', 'Create'))),
+        el('div', { class: 'gcr-row' }, inv, el('button', { class: 'gcr-btn sm', onclick: () => act('join_alliance', { p_invite: inv.value }, L('🤝 Ai intrat în alianță!', '🤝 You joined the alliance!')) }, L('Intră', 'Join'))));
+    }
+    if (ALLY.list.length) {
+      const lb = el('div', { class: 'gcr-list', style: 'max-height:none;margin-top:4px' });
+      ALLY.list.forEach((a, i) => lb.append(el('div', { class: 'gcr-item' + (m && m.id === a.id ? ' sel' : '') }, el('span', {}, el('b', {}, `#${i + 1} `), `${a.name} [${a.code}]`), el('span', { class: 'gcr-muted' }, `${a.members} 👤 · ${Number(a.season_xp).toLocaleString('en-US')} XP`))));
+      wrap.append(el('div', { class: 'gcr-muted', style: 'margin-top:6px' }, L('Top alianțe luna asta:', 'Top alliances this month:')), lb);
+    }
+    return wrap;
+  }
+
+  /* ---------------- Vremea reală (METAR) și pista după vânt ---------------- */
+  const METAR = { cache: {}, busy: {} };
+  async function getMetar(icao) {
+    const c = METAR.cache[icao];
+    if (c && Date.now() - c.t < 10 * 60000) return c.data;
+    if (METAR.busy[icao]) return c ? c.data : null;
+    METAR.busy[icao] = true;
+    try {
+      const r = await fetch(`${ONLINE.url}/functions/v1/metar?ids=${encodeURIComponent(icao)}`);
+      const j = await r.json(); const m = Array.isArray(j) ? j.find((x) => x.icao === icao) || null : null;
+      METAR.cache[icao] = { t: Date.now(), data: m };
+      return m;
+    } catch (e) { return null; } finally { METAR.busy[icao] = false; }
+  }
+  function windComp(r, wdir, wspd) { const a = (norm180(wdir - r.hdg) * Math.PI) / 180; return { head: Math.round(wspd * Math.cos(a)), cross: Math.round(wspd * Math.sin(a)) }; }
+  function metarBox() {
+    const box = el('div', { class: 'gcr-fuel', style: 'margin-top:8px;display:none' });
+    ui.renderMetar = async () => {
+      const r = AP.rwy; if (!r) { box.style.display = 'none'; return; }
+      const m = await getMetar(r.apt);
+      box.innerHTML = '';
+      if (!m) { box.style.display = 'none'; return; }
+      box.style.display = '';
+      const vrb = m.wdir === 'VRB' || !isFinite(+m.wdir);
+      const wc = !vrb ? windComp(r, +m.wdir, +m.wspd || 0) : null;
+      const cat = { VFR: '#4cff8f', MVFR: '#40c4ff', IFR: '#ff8a80', LIFR: '#e040fb' }[m.cat] || '#90a4ae';
+      const cloud = (m.clouds || []).filter((c) => /BKN|OVC|VV/.test(c.cover))[0];
+      box.append(el('div', { class: 'gcr-row', style: 'justify-content:space-between' }, el('b', {}, `🌦️ ${L('Vremea reală la', 'Real weather at')} ${r.apt}`), el('span', { style: `color:${cat};font-weight:700` }, m.cat || '')),
+        el('div', {}, `${L('Vânt', 'Wind')} ${vrb ? 'VRB' : pad3(+m.wdir) + '°'} ${m.wspd || 0} kt${m.wgst ? ' G' + m.wgst : ''} · ${L('vizibilitate', 'visibility')} ${m.visib} SM · ${m.temp}°C · QNH ${Math.round(m.altim)}` + (cloud ? ` · ${L('plafon', 'ceiling')} ${cloud.base} ft` : '')),
+        el('div', { class: 'gcr-muted', style: 'font-size:11px;word-break:break-all' }, m.raw || ''));
+      if (wc) {
+        box.append(el('div', {}, L(`Pista ${r.ident}: `, `Runway ${r.ident}: `), el('b', { style: `color:${wc.head < -5 ? '#ff8a80' : '#4cff8f'}` }, wc.head >= 0 ? L(`vânt din față ${wc.head} kt`, `headwind ${wc.head} kt`) : L(`vânt din spate ${-wc.head} kt`, `tailwind ${-wc.head} kt`)), ` · ${L('lateral', 'crosswind')} ${Math.abs(wc.cross)} kt`));
+        const alts = (DB.airports.get(r.apt) || []).filter((x) => !x.approx && x.ldaFt >= Math.min(r.ldaFt, 4000)).map((x) => ({ x, w: windComp(x, +m.wdir, +m.wspd || 0) })).sort((a, b) => b.w.head - a.w.head);
+        const best = alts[0];
+        if (best && best.x.ident !== r.ident && best.w.head - wc.head >= 6 && (+m.wspd || 0) >= 5) {
+          box.append(el('div', { class: 'gcr-row' }, el('span', { style: 'color:#ffd54f' }, L(`Recomandat după METAR: pista ${best.x.ident} (vânt din față ${best.w.head} kt)`, `Recommended by the METAR: runway ${best.x.ident} (headwind ${best.w.head} kt)`)),
+            el('button', { class: 'gcr-btn sm', onclick: () => { selectRunway(best.x); ui.renderNav && ui.renderNav(); ui.renderMetar(); } }, L('Folosește', 'Use'))));
+        }
+      }
+      box.append(el('div', { class: 'gcr-muted', style: 'font-size:10px' }, L('Vremea din GeoFS poate fi diferită dacă nu folosești „vreme reală” în opțiunile jocului.', 'GeoFS weather may differ unless you use real weather in the game options.')));
+    };
+    let lastApt = null;
+    setInterval(() => { const a = AP.rwy && AP.rwy.apt + AP.rwy.ident; if (a !== lastApt || Date.now() % 600000 < 5000) { lastApt = a; ui.renderMetar(); } }, 5000);
+    return box;
+  }
+
+  /* ---------------- Rute prin radiofaruri VOR ---------------- */
+  const NAVAIDS_URL = 'https://davidmegginson.github.io/ourairports-data/navaids.csv';
+  const NAV = { list: null, loading: false };
+  async function loadNavaids() {
+    if (NAV.list) return NAV.list;
+    if (NAV.loading) return null;
+    NAV.loading = true;
+    try {
+      const cached = await idbGet('navaids');
+      if (cached && cached.ver === 1 && Date.now() - cached.t < 60 * 864e5) NAV.list = cached.list;
+      else {
+        ui.toast(L('Se descarcă radiofarurile VOR (doar prima dată)…', 'Downloading VOR beacons (first time only)…'));
+        const txt = await (await fetch(NAVAIDS_URL)).text();
+        const lines = txt.split('\n'), H = splitCSV(lines[0]), ix = (n) => H.indexOf(n);
+        const I = { id: ix('ident'), name: ix('name'), type: ix('type'), lat: ix('latitude_deg'), lon: ix('longitude_deg'), f: ix('frequency_khz') };
+        const list = [];
+        for (let i = 1; i < lines.length; i++) {
+          if (!lines[i] || !/VOR/.test(lines[i])) continue;
+          const f = splitCSV(lines[i]); if (!/^(VOR|VOR-DME|VORTAC)$/.test(f[I.type])) continue;
+          const la = +f[I.lat], lo = +f[I.lon]; if (!isFinite(la) || !isFinite(lo)) continue;
+          list.push([f[I.id], f[I.name], la, lo, (+f[I.f] || 0) / 1000]);
+        }
+        NAV.list = list; idbSet('navaids', { ver: 1, t: Date.now(), list });
+      }
+    } catch (e) { ui.toast(L('Nu am putut descărca radiofarurile.', 'Could not download the VOR beacons.')); } finally { NAV.loading = false; }
+    return NAV.list;
+  }
+  /** Înlocuiește segmentul curent cu o rută prin VOR-uri aflate aproape de drumul direct. */
+  async function planVorRoute() {
+    const t = tripTargetIdx(); if (t < 0 || !AP.rwy) { ui.toast(L('Alege întâi o destinație.', 'Pick a destination first.')); return; }
+    const list = await loadNavaids(); if (!list) return;
+    const [lat, lon] = sim.lla(); const dst = DB.info.get(TRIP.stops[t].apt); if (!dst) return;
+    const D = distM(lat, lon, dst.lat, dst.lon) / NM;
+    if (D < 120) { ui.toast(L('Zbor prea scurt pentru o rută prin VOR (minim 120 NM).', 'Flight too short for a VOR route (at least 120 NM).')); return; }
+    const brg = bearing(lat, lon, dst.lat, dst.lon);
+    const cand = [];
+    for (const n of list) {
+      if (Math.abs(n[2] - lat) > 40 && Math.abs(n[2] - dst.lat) > 40) continue;
+      const ac = alongCross(lat, lon, brg, n[2], n[3]); const along = ac.along / NM, cross = Math.abs(ac.cross) / NM;
+      if (along < 35 || along > D - 35 || cross > Math.max(15, D * 0.06)) continue;
+      cand.push({ n, along, cross });
+    }
+    if (!cand.length) { ui.toast(L('Nu am găsit VOR-uri potrivite pe drum.', 'No suitable VORs found along the way.')); return; }
+    const step = Math.max(70, D / 10), picks = [];
+    for (let s = step; s < D - 35; s += step) {
+      const b = cand.filter((c) => c.along >= s - step / 2 && c.along < s + step / 2).sort((a, b2) => a.cross - b2.cross)[0];
+      if (b && !picks.includes(b)) picks.push(b);
+    }
+    picks.sort((a, b) => a.along - b.along);
+    // scoatem VOR-urile vechi din segmentul curent, apoi le inserăm pe cele noi înaintea țintei
+    TRIP.stops = TRIP.stops.filter((s, i) => !(s.nav && i >= TRIP.from && i < t));
+    const ti = tripTargetIdx();
+    TRIP.stops.splice(ti, 0, ...picks.map((p) => ({ apt: 'NAV:' + p.n[0], mode: 'via', nav: { ident: p.n[0], name: p.n[1], lat: p.n[2], lon: p.n[3], freq: p.n[4] } })));
+    saveTrip(); applyTripTarget();
+    ui.toast(L(`📡 Rută prin ${picks.length} VOR-uri: ${picks.map((p) => p.n[0]).join(' → ')}`, `📡 Route via ${picks.length} VORs: ${picks.map((p) => p.n[0]).join(' → ')}`), 9000);
+  }
+  function clearVorRoute() { TRIP.stops = TRIP.stops.filter((s) => !s.nav); saveTrip(); applyTripTarget(); }
+
+  /* ---------------- Bucla 2.0 ---------------- */
+  setInterval(() => { try { wbTick(false); loadEventMates(); } catch (e) { /* */ } }, 5000);
 
   /* ---------------- Interfață: Carieră, Școală, Jurnal ---------------- */
   function buildCareerPage(p) {
