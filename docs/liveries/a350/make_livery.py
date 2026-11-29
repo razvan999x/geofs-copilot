@@ -1,7 +1,10 @@
 import numpy as np, cv2
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+import sys
+STYLE = sys.argv[1] if len(sys.argv) > 1 else 'violet'
 SRC = 'template.png'
+rng = np.random.default_rng(7)
 im = np.array(Image.open(SRC).convert('RGBA'))
 rgb = im[:, :, :3].copy()
 alpha = im[:, :, 3].copy()
@@ -82,6 +85,16 @@ hsv[:, :, 0] = np.where(sel, newdeg * 256 / 360, h)
 hsv[:, :, 1] = np.where(sel, np.clip(s * 1.1, 0, 255), s)
 hsv[:, :, 2] = np.where(sel, np.clip(v * 1.12 + 8, 0, 255), v)
 rgb = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB_FULL)
+if STYLE == 'gold':   # nothing of the original design: all coloured paint becomes the same gloss black
+    sel2 = cv2.morphologyEx(sel.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)) > 0
+    sel2[960:1230, 2770:3410] = False; sel2[2300:, :] = False
+    hs = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV_FULL).astype(int); hd = hs[:, :, 0] * 360 / 256
+    for (x0, y0, x1, y1) in [(1450, 1150, 2500, 1600), (1400, 0, 2790, 460), (600, 250, 900, 520)]:
+        z = np.zeros((H, W), bool); z[y0:y1, x0:x1] = True
+        sel2 |= z & (((hd > 185) & (hd < 262) & (hs[:, :, 1] > 18)) | ((hs[:, :, 2] > 70) & (hs[:, :, 1] < 70) & (rgb[:, :, 2].astype(int) > rgb[:, :, 0].astype(int) + 4)))
+    sel2[0:230, 2560:2720] = False   # small detail picture at the top
+    nz = rng.normal(0, 1.2, sel2.sum())
+    rgb[sel2] = np.clip(np.stack([20 + nz, 21 + nz, 25 + nz], 1), 0, 255).astype(np.uint8)
 
 # --- glossy black paint: every white/grey painted surface -> black, keep shading ---
 hsv2 = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV_FULL).astype(int)
@@ -93,9 +106,22 @@ for (x0, y0, x1, y1) in [(2790, 975, 3380, 1640), (3960, 140, 4096, 560),
     paint[y0:y1, x0:x1] = False
 v = np.clip(5 + (lum - 90) * 0.11, 4, 26)
 spec = np.clip((lum - 228) * 1.6, 0, 28)          # keep a bit of the original highlights = gloss
-paint = cv2.morphologyEx(paint.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)) > 0
+if STYLE != 'gold': paint = cv2.morphologyEx(paint.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)) > 0
 blk = np.stack([v + spec, v + spec + 1, v * 1.12 + spec + 3], 2)
 rgb = np.where(paint[:, :, None], np.clip(blk, 0, 255), rgb).astype(np.uint8)
+
+if STYLE == 'gold':   # small leftovers of the original design (nose logos, registrations)
+    mk = np.zeros((H, W), np.uint8)
+    for (x0, y0, x1, y1) in [(215, 3040, 345, 3085), (215, 3852, 345, 3895)]:
+        sub = rgb[y0:y1, x0:x1].astype(int)
+        mk[y0:y1, x0:x1] = (sub[:, :, 2] > sub[:, :, 0] + 12).astype(np.uint8)
+    mk = cv2.dilate(mk, np.ones((5, 5), np.uint8)) * 255
+    rgb = cv2.cvtColor(cv2.inpaint(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), mk, 5, cv2.INPAINT_TELEA), cv2.COLOR_BGR2RGB)
+    for (x0, y0, x1, y1) in [(1410, 1392, 1565, 1438), (1410, 2127, 1565, 2168)]:
+        for y in range(y0, y1):
+            row = rgb[y, x0 - 60:x1 + 60].astype(int); med = np.median(row, 0)
+            seg = rgb[y, x0:x1].astype(int); bad = np.abs(seg - med).sum(1) > 12
+            seg[bad] = med; rgb[y, x0:x1] = seg.astype(np.uint8)
 
 # --- text ---
 img = Image.fromarray(np.dstack([rgb, alpha]), 'RGBA')
@@ -112,6 +138,24 @@ def text_layer(txt, w, h, grad=True, color=None, plane=None):
     tw, th = bb[2] - bb[0], bb[3] - bb[1]
     m = Image.new('L', (w, h), 0)
     ImageDraw.Draw(m).text(((w - tw) / 2 - bb[0], (h - th) / 2 - bb[1]), txt, font=f, fill=255)
+    if grad == 'gold':
+        yy = np.linspace(0, 1, h)[:, None]
+        stops = [(0, (120, 86, 22)), (0.22, (246, 222, 128)), (0.42, (255, 246, 196)), (0.55, (196, 150, 52)),
+                 (0.78, (150, 108, 30)), (0.92, (232, 196, 96)), (1, (126, 90, 24))]
+        col = np.zeros((h, 1, 3))
+        for (a, ca), (b, cb) in zip(stops, stops[1:]):
+            k = ((yy >= a) & (yy <= b))[:, :, None]
+            t = ((yy - a) / (b - a))[:, :, None]
+            col = np.where(k, np.array(ca) * (1 - t) + np.array(cb) * t, col)
+        sheen = (np.sin(np.linspace(0, 3.2, w)) * 18)[None, :, None]
+        col = np.clip(col + sheen, 0, 255).repeat(1, 1) * np.ones((1, w, 1))
+        fill = Image.fromarray(col.astype(np.uint8), 'RGB')
+        # thin dark edge for a stamped-metal look
+        edge = m.filter(ImageFilter.MaxFilter(5))
+        lay = Image.new('RGBA', (w, h), (60, 42, 10, 0)); lay.putalpha(edge.point(lambda v: int(v * 0.9)))
+        top = fill.convert('RGBA'); top.putalpha(m)
+        lay.alpha_composite(top)
+        return lay
     if grad:
         g = np.linspace(0, 1, w)[None, :, None]
         col = (np.array(C1) * (1 - g) + np.array(C2) * g).repeat(h, 0).astype(np.uint8)
@@ -127,13 +171,14 @@ def place(lay, x, y, flip=None):
     if flip == 'r': lay = lay.transpose(Image.ROTATE_180)
     img.alpha_composite(lay, (x, y))
 
-place(text_layer('GeoFS Copilot', 860, 100), 720, 3022, 'v')        # side 1
-place(text_layer('GeoFS Copilot', 860, 100), 720 + 140, 3818, 'h')  # side 2 (mirrored)
-place(text_layer('GeoFS Copilot', 1450, 210), 1900, 2455, 'v')      # belly
-place(text_layer('GeoFS', 380, 110, False, (255, 255, 255)), 430, 80)          # left tail
-place(text_layer('GeoFS', 400, 115, False, (255, 255, 255)), 3260, 80, 'r')    # right tail
-
-img.convert('RGB').save('geofs-copilot-a320.jpg', quality=92)
+G = 'gold' if STYLE == 'gold' else True
+TC = None if STYLE == 'gold' else (255, 255, 255)
+place(text_layer('GeoFS Copilot', 860, 100, G), 720, 3022, 'v')        # side 1
+place(text_layer('GeoFS Copilot', 860, 100, G), 720 + 140, 3818, 'h')  # side 2 (mirrored)
+place(text_layer('GeoFS Copilot', 1450, 210, G), 1900, 2455, 'v')      # belly
+place(text_layer('GeoFS', 380, 110, G if STYLE == 'gold' else False, TC), 430, 80)          # left tail
+place(text_layer('GeoFS', 400, 115, G if STYLE == 'gold' else False, TC), 3260, 80, 'r')    # right tail
+img.convert('RGB').save(f'livery-{STYLE}.jpg', quality=92)
 img.save('preview_full.png')
 img.convert('RGB').resize((1024, 1024)).save('preview.png')
 Image.fromarray(mask*255).resize((1024, 1024)).save('mask.png')

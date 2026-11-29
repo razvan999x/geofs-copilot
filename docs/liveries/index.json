@@ -2,6 +2,12 @@
   "liveries": [
     {
       "aircraft": "24",
+      "name": "GeoFS Copilot — Black & Gold",
+      "author": "GeoFS Copilot",
+      "textures": { "texture_": "a350/geofs-copilot-a350-gold.jpg" }
+    },
+    {
+      "aircraft": "24",
       "name": "GeoFS Copilot — Gloss Black",
       "author": "GeoFS Copilot",
       "textures": { "texture_": "a350/geofs-copilot-a350.jpg" }
