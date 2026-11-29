@@ -16,12 +16,49 @@
   body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1b1035 0%,transparent 60%),radial-gradient(900px 500px at 0% 0%,#0b2236 0%,transparent 55%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
   a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
   .wrap{max-width:1080px;margin:0 auto;padding:0 18px}
-  header{display:flex;align-items:center;gap:14px;padding:18px 0}
+  header{display:flex;align-items:center;gap:18px;padding:16px 0;position:relative;z-index:50}
   .logo{font-weight:800;font-size:20px;letter-spacing:.2px;color:var(--text)}
   .logo span{color:var(--accent)}
-  nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
-  nav a{color:var(--muted);padding:7px 12px;border-radius:8px;font-weight:600;font-size:14px}
-  nav a.on,nav a:hover{color:var(--text);background:var(--panel2);text-decoration:none}
+  nav{display:flex;align-items:center;gap:2px;margin-left:auto}
+  nav>a,.ddb{color:var(--muted);padding:8px 13px;border-radius:9px;font-weight:600;font-size:14.5px;background:none;border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  nav>a:hover,.ddb:hover,.dd:hover .ddb,.dd.open .ddb{color:var(--text);background:var(--panel2);text-decoration:none}
+  nav>a.on,.dd.on .ddb{color:var(--text)}
+  nav>a.on::after,.dd.on .ddb::after{content:'';position:absolute;left:13px;right:13px;bottom:2px;height:2px;border-radius:2px;background:var(--accent)}
+  nav>a,.ddb{position:relative}
+  .car{width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px);opacity:.7;transition:transform .15s}
+  .dd{position:relative}
+  .dd:hover .car,.dd.open .car{transform:rotate(225deg) translate(-1px,-1px)}
+  .ddm{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(4px);min-width:250px;background:rgba(15,23,36,.98);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .15s,transform .15s,visibility .15s}
+  .ddm::before{content:'';position:absolute;top:-10px;left:0;right:0;height:10px}
+  .dd:hover .ddm,.dd.open .ddm{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+  .ddm a{display:block;padding:9px 12px;border-radius:10px;color:var(--text)}
+  .ddm a:hover,.ddm a.on{background:var(--panel2);text-decoration:none}
+  .ddm a.on b{color:var(--accent)}
+  .ddm b{display:block;font-size:14.5px;font-weight:700}
+  .ddm small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+  .hright{display:flex;align-items:center;gap:8px}
+  .cta{background:linear-gradient(90deg,#c026d3,#e040fb);color:#fff;font-weight:700;font-size:14px;padding:8px 16px;border-radius:999px;white-space:nowrap;box-shadow:0 6px 20px rgba(224,64,251,.3)}
+  .cta:hover{text-decoration:none;filter:brightness(1.1)}
+  .burger{display:none;width:40px;height:38px;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer;padding:9px 9px;flex-direction:column;justify-content:space-between}
+  .burger span{display:block;height:2px;background:var(--text);border-radius:2px;transition:transform .2s,opacity .2s}
+  header.menu .burger span:nth-child(1){transform:translateY(8px) rotate(45deg)}
+  header.menu .burger span:nth-child(2){opacity:0}
+  header.menu .burger span:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+  @media (max-width:1000px){
+    .burger{display:flex}
+    header{flex-wrap:wrap}
+    .hright{margin-left:auto}
+    nav{order:5;width:100%;flex-direction:column;align-items:stretch;gap:2px;margin:0;max-height:0;overflow:hidden;transition:max-height .25s}
+    header.menu nav{max-height:80vh;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:14px;background:rgba(15,23,36,.98)}
+    nav>a,.ddb{width:100%;justify-content:space-between;padding:11px 12px}
+    nav>a.on::after,.dd.on .ddb::after{display:none}
+    nav>a.on,.dd.on .ddb{background:var(--panel2)}
+    .ddm{position:static;transform:none!important;opacity:1;visibility:visible;box-shadow:none;border:0;background:none;padding:0 0 4px 10px;display:none;min-width:0}
+    .dd.open .ddm{display:block}
+    .dd:hover .ddm{transform:none}
+  }
+  @media (max-width:520px){header{gap:10px}.logo{font-size:18px}.online span{display:none}.cta{padding:7px 12px}.hright{gap:6px}.lang{padding:6px 7px}}
+  @media (max-width:420px){header .online{display:none!important}}
   .lang{background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 9px;cursor:pointer;font-weight:700}
   .hero{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;align-items:center;padding:38px 0 26px}
   .hero h1{font-size:42px;line-height:1.08;margin:0 0 12px;letter-spacing:-.5px}
@@ -84,19 +121,28 @@
   <header>
     <a class="logo" href="#/">✈ GeoFS <span>Copilot</span></a>
     <nav id="nav">
-      <a href="#/" data-r="">Home</a>
-      <a href="#/leaderboard" data-r="leaderboard" data-i="nav_lb">Leaderboard</a>
+      <a href="#/" data-r="" data-i="nav_home">Home</a>
+      <div class="dd"><button class="ddb" type="button"><span data-i="nav_compete">Compete</span><i class="car"></i></button>
+        <div class="ddm">
+          <a href="#/leaderboard" data-r="leaderboard"><b data-i="nav_lb">Leaderboard</b><small data-i="nd_lb">All-time pilot rankings</small></a>
+          <a href="#/daily" data-r="daily"><b data-i="dl_daily">Daily challenge</b><small data-i="nd_daily">One tricky airport a day</small></a>
+          <a href="#/contest" data-r="contest"><b data-i="dl_contest">Landing contest</b><small data-i="nd_contest">Best landing of the week</small></a>
+        </div></div>
       <a href="#/events" data-r="events" data-i="nav_ev">Events</a>
-      <a href="#/daily" data-r="daily" data-i="nav_daily">Daily</a>
-      <a href="#/contest" data-r="contest" data-i="nav_contest">Contest</a>
-      <a href="#/airlines" data-r="airlines" data-i="nav_air">Airlines</a>
-      <a href="#/flights" data-r="flights" data-i="nav_fl">Flights</a>
-      <a href="#/suggestions" data-r="suggestions" data-i="nav_sg">Suggestions</a>
+      <div class="dd"><button class="ddb" type="button"><span data-i="nav_comm">Community</span><i class="car"></i></button>
+        <div class="ddm">
+          <a href="#/airlines" data-r="airlines"><b data-i="nav_air">Airlines</b><small data-i="nd_air">Virtual airlines run by pilots</small></a>
+          <a href="#/flights" data-r="flights"><b data-i="nav_fl">Flights</b><small data-i="nd_fl">Latest and best flights</small></a>
+          <a href="#/suggestions" data-r="suggestions"><b data-i="nav_sg">Suggestions</b><small data-i="nd_sg">Share ideas and vote</small></a>
+        </div></div>
       <a href="#/changelog" data-r="changelog" data-i="nav_cl">Changelog</a>
-      <a href="#/install" data-r="install" data-i="nav_in">Install</a>
     </nav>
-    <a class="online" id="online" href="#/" title="Pilots online now with GeoFS Copilot"><i></i><b>–</b> <span data-i="onl">online</span></a>
-    <button class="lang" id="lang">RO</button>
+    <div class="hright">
+      <a class="online" id="online" href="#/" title="Pilots online now with GeoFS Copilot"><i></i><b>–</b> <span data-i="onl">online</span></a>
+      <button class="lang" id="lang" type="button">RO</button>
+      <a class="cta" href="#/install" data-r="install" data-i="nav_in">Install</a>
+      <button class="burger" id="burger" type="button" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>
+    </div>
   </header>
   <main id="app"></main>
   <footer>
@@ -121,7 +167,10 @@ const flag = (c) => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].m
 const cname = (c) => { try { return new Intl.DisplayNames([lang], {type:'region'}).of(c); } catch (e) { return c; } };
 let lang = localStorage.getItem('gcLang') || ((navigator.language||'').startsWith('ro') ? 'ro' : 'en');
 const T = {
-  nav_lb:['Leaderboard','Clasament'], nav_sg:['Suggestions','Sugestii'],
+  nav_lb:['Leaderboard','Clasament'], nav_home:['Home','Acasă'], nav_compete:['Compete','Competiții'], nav_comm:['Community','Comunitate'],
+  dl_daily:['Daily challenge','Provocarea zilei'], dl_contest:['Landing contest','Concurs de aterizare'],
+  nd_lb:['All-time pilot rankings','Clasamentul tuturor piloților'], nd_daily:['One tricky airport a day','Un aeroport dificil în fiecare zi'], nd_contest:['Best landing of the week','Cea mai bună aterizare a săptămânii'],
+  nd_air:['Virtual airlines run by pilots','Companii virtuale conduse de piloți'], nd_fl:['Latest and best flights','Cele mai noi și cele mai bune zboruri'], nd_sg:['Share ideas and vote','Trimite idei și votează'], nav_sg:['Suggestions','Sugestii'],
   sgTitle:['Suggestions','Sugestii'], sgLead:['Got an idea for the plugin, an event you would like to fly, or found a bug? Tell us here, and vote for the ideas you like – the most voted ones get built first.','Ai o idee pentru plugin, un eveniment pe care ai vrea să-l zbori sau ai găsit o eroare? Scrie-ne aici și votează ideile care îți plac – cele mai votate se fac primele.'],
   sgCallsign:['Your GeoFS callsign (optional)','Indicativul tău GeoFS (opțional)'], sgText:['Describe your idea or the problem…','Descrie ideea sau problema…'], sgSend:['Send suggestion','Trimite sugestia'],
   sgSent:['Thank you! Your suggestion is now on the list.','Mulțumim! Sugestia ta a fost adăugată în listă.'], sgTop:['Most voted','Cele mai votate'], sgNew:['Newest','Cele mai noi'],
@@ -496,7 +545,10 @@ async function suggestions(sort) {
 }
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (parts[0] === 'pilot' ? 'leaderboard' : parts[0])));
+  const cur = parts[0] === 'pilot' ? 'leaderboard' : parts[0] === 'event' ? 'events' : parts[0];
+  document.querySelectorAll('#nav a, header .cta').forEach((a) => a.classList.toggle('on', a.dataset.r === cur));
+  document.querySelectorAll('#nav .dd').forEach((d) => { d.classList.toggle('on', !!d.querySelector('a.on')); d.classList.remove('open'); });
+  document.querySelector('header').classList.remove('menu'); document.getElementById('burger').setAttribute('aria-expanded', 'false');
   window.scrollTo(0, 0);
   if (parts[0] === 'leaderboard') return leaderboard(parts[1]);
   if (parts[0] === 'flights') return flights();
@@ -521,6 +573,9 @@ function paintOnline() {
 }
 async function refreshOnline() { if (document.hidden) return; try { ONLINE_DATA = await rpc('get_online', {}); paintOnline(); } catch (e) { /* */ } }
 refreshOnline(); setInterval(refreshOnline, 30000); document.addEventListener('visibilitychange', refreshOnline);
+document.getElementById('burger').onclick = () => { const h = document.querySelector('header'); h.classList.toggle('menu'); document.getElementById('burger').setAttribute('aria-expanded', h.classList.contains('menu')); };
+document.querySelectorAll('#nav .ddb').forEach((b) => b.onclick = (e) => { e.stopPropagation(); const d = b.parentElement, o = !d.classList.contains('open'); document.querySelectorAll('#nav .dd').forEach((x) => x.classList.remove('open')); d.classList.toggle('open', o); });
+document.addEventListener('click', (e) => { if (!e.target.closest('#nav')) document.querySelectorAll('#nav .dd').forEach((x) => x.classList.remove('open')); });
 window.addEventListener('hashchange', route);
 i18nStatic(); route();
 </script>
