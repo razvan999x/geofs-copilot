@@ -1,14 +1,14 @@
 {
-  "version": "2.1.5",
+  "version": "2.2.0",
   "date": "2026-11-29",
   "notes_en": [
-    "Daily challenge landings are recorded right at touchdown – mountain airports like Lukla now count",
-    "Airline: move your hub to the airport you are at; your airline now stays in sync across computers",
-    "Liveries: Copilot → Aircraft tab → 🎨 Livery – new Lime livery for the 737-700, plus Black & Gold and Gloss Black for the A350"
+    "New livery editor on the website: colour every part of your aircraft, add your own titles and share it with everyone",
+    "All community liveries appear in Copilot → Aircraft tab → 🎨 Livery, ready to apply with one click",
+    "Daily challenge landings now count at mountain airports, and airlines stay in sync across computers"
   ],
   "notes_ro": [
-    "Aterizările din provocarea zilei se înregistrează imediat la contact – contează și aeroporturile montane, ca Lukla",
-    "Companie: îți poți muta hub-ul pe aeroportul unde ești; compania rămâne sincronizată pe toate calculatoarele",
-    "Livrele: Copilot → tab-ul Avion → 🎨 Livrea – livrea nouă Lime pentru 737-700, plus Black & Gold și Gloss Black pentru A350"
+    "Editor nou de livrele pe site: colorezi fiecare parte a avionului, adaugi textele tale și le împarți cu toți",
+    "Toate livrelele comunității apar în Copilot → tab-ul Avion → 🎨 Livrea, gata de aplicat dintr-un clic",
+    "Aterizările din provocarea zilei contează acum și pe aeroporturile montane, iar compania rămâne sincronizată pe toate calculatoarele"
   ]
 }

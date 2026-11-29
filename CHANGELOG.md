@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+- New **livery editor** on the website (Community → Liveries): pick colours for each part of the aircraft (fuselage, belly, tail, winglets, pinstripe), write your own titles (solid, gradient, gold or silver metallic, 4 fonts) and watch the texture update live. Texts are placed and oriented automatically so they read correctly on both sides. Airbus A350 and Boeing 737-700 to start with.
+- Save your designs in the browser, download the full-size JPG, or publish them for everyone with one click.
+- Community gallery with likes and a counter of how many times each livery was applied in GeoFS; open any livery in the editor to remix it.
+- In the plugin, the 🎨 Livery section now lists every community livery for the aircraft you fly, next to the official ones.
+
 ## 2.1.5
 - Daily challenge: your landing is now sent the moment you touch down, instead of waiting for the flight to end and upload. Landings at airports with an approximate runway position count too.
 - Short bounces after touchdown (sloped mountain runways, uneven ground) no longer restart the flight, so it ends and is recorded normally.

@@ -103,6 +103,12 @@ Open the **Airline** tab. You need the Commercial Pilot rank and $25,000, and yo
 - **Reputation** goes up with good mission landings and down with failed or cancelled missions. It raises or lowers income. Missions to or from your hub pay +10%.
 - Your airline is saved with your cloud progress and listed on the website.
 
+## Liveries
+
+Repaint your aircraft. In GeoFS open Copilot → **Aircraft** tab → **🎨 Livery** and press **Apply** next to any livery for the aircraft you fly. Only you see your livery.
+
+To make your own, use the **livery editor** on the website (Community → Liveries). You choose colours for each part of the aircraft, write your own titles and watch the result live. You can save the design, download the JPG, or publish it for every pilot. Advanced painters can also download the template from the plugin, paint it in any image editor and upload it back.
+
 ## Career, school, logbook and online leaderboard
 
 - **Career** tab: your rank and XP, type ratings (which aircraft classes you may fly on missions), achievements and the top 10 online.

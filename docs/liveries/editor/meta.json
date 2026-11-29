@@ -1,0 +1,216 @@
+{
+ "24": {
+  "aircraft": "24",
+  "name": "Airbus A350",
+  "size": 4096,
+  "texture": "texture_",
+  "zones": [
+   {
+    "id": 1,
+    "key": "body",
+    "en": "Fuselage & wings",
+    "ro": "Fuzelaj și aripi",
+    "color": "#f4f5f7"
+   },
+   {
+    "id": 2,
+    "key": "belly",
+    "en": "Belly",
+    "ro": "Burtă",
+    "color": "#d9dce1"
+   },
+   {
+    "id": 3,
+    "key": "tail",
+    "en": "Tail",
+    "ro": "Coadă",
+    "color": "#1d3c8f"
+   },
+   {
+    "id": 4,
+    "key": "accent",
+    "en": "Winglets & engine bands",
+    "ro": "Winglet-uri și benzi motoare",
+    "color": "#1d3c8f"
+   }
+  ],
+  "texts": [
+   {
+    "key": "title",
+    "en": "Fuselage title (both sides)",
+    "ro": "Titlu pe fuzelaj (ambele părți)",
+    "text": "GeoFS Copilot",
+    "color": "#1d3c8f",
+    "slots": [
+     {
+      "cx": 1150,
+      "cy": 1024,
+      "w": 860,
+      "h": 100,
+      "t": "id"
+     },
+     {
+      "cx": 1290,
+      "cy": 228,
+      "w": 860,
+      "h": 100,
+      "t": "r180"
+     }
+    ]
+   },
+   {
+    "key": "tail",
+    "en": "Tail logo (both sides)",
+    "ro": "Logo pe coadă (ambele părți)",
+    "text": "GeoFS",
+    "color": "#ffffff",
+    "slots": [
+     {
+      "cx": 620,
+      "cy": 3961,
+      "w": 380,
+      "h": 110,
+      "t": "id"
+     },
+     {
+      "cx": 3460,
+      "cy": 3958,
+      "w": 400,
+      "h": 115,
+      "t": "id"
+     }
+    ]
+   },
+   {
+    "key": "belly",
+    "en": "Belly title",
+    "ro": "Text pe burtă",
+    "text": "GeoFS Copilot",
+    "color": "#1d3c8f",
+    "slots": [
+     {
+      "cx": 2625,
+      "cy": 1536,
+      "w": 1450,
+      "h": 210,
+      "t": "id"
+     }
+    ]
+   }
+  ]
+ },
+ "4": {
+  "aircraft": "4",
+  "name": "Boeing 737-700",
+  "size": 4096,
+  "texture": "texture_",
+  "zones": [
+   {
+    "id": 1,
+    "key": "body",
+    "en": "Upper fuselage",
+    "ro": "Fuzelaj sus",
+    "color": "#f4f5f7"
+   },
+   {
+    "id": 5,
+    "key": "stripe",
+    "en": "Pinstripe",
+    "ro": "Dungă",
+    "color": "#1d3c8f"
+   },
+   {
+    "id": 2,
+    "key": "belly",
+    "en": "Lower fuselage & tail cone",
+    "ro": "Fuzelaj jos și coada fuzelajului",
+    "color": "#c9ccd2"
+   },
+   {
+    "id": 3,
+    "key": "tail",
+    "en": "Tail",
+    "ro": "Coadă",
+    "color": "#1d3c8f"
+   },
+   {
+    "id": 4,
+    "key": "accent",
+    "en": "Winglets",
+    "ro": "Winglet-uri",
+    "color": "#1d3c8f"
+   }
+  ],
+  "texts": [
+   {
+    "key": "title",
+    "en": "Fuselage title (both sides)",
+    "ro": "Titlu pe fuzelaj (ambele părți)",
+    "text": "GeoFS Copilot",
+    "color": "#1d3c8f",
+    "slots": [
+     {
+      "cx": 2330,
+      "cy": 735,
+      "w": 1000,
+      "h": 110,
+      "t": "id"
+     },
+     {
+      "cx": 2330,
+      "cy": 441,
+      "w": 1000,
+      "h": 110,
+      "t": "r180"
+     }
+    ]
+   },
+   {
+    "key": "tail",
+    "en": "Tail logo (both sides)",
+    "ro": "Logo pe coadă (ambele părți)",
+    "text": "GeoFS",
+    "color": "#ffffff",
+    "slots": [
+     {
+      "cx": 524,
+      "cy": 3356,
+      "w": 420,
+      "h": 150,
+      "t": "r90"
+     },
+     {
+      "cx": 311,
+      "cy": 3770,
+      "w": 420,
+      "h": 150,
+      "t": "r90h"
+     }
+    ]
+   },
+   {
+    "key": "winglet",
+    "en": "Winglet logo",
+    "ro": "Logo pe winglet-uri",
+    "text": "GeoFS",
+    "color": "#ffffff",
+    "slots": [
+     {
+      "cx": 2355,
+      "cy": 2027,
+      "w": 190,
+      "h": 70,
+      "t": "id"
+     },
+     {
+      "cx": 2631,
+      "cy": 2050,
+      "w": 190,
+      "h": 70,
+      "t": "v"
+     }
+    ]
+   }
+  ]
+ }
+}
