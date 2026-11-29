@@ -1,1 +1,10 @@
-{ "liveries": [] }
+{
+  "liveries": [
+    {
+      "aircraft": "24",
+      "name": "GeoFS Copilot — Gloss Black",
+      "author": "GeoFS Copilot",
+      "textures": { "texture_": "a320/geofs-copilot-a320.jpg" }
+    }
+  ]
+}
