@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.1.2
+// @version      2.1.3
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.1.2';
+  const VERSION = '2.1.3';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -5138,7 +5138,7 @@ function gcrMain() {
       const fb = new Cesium.Framebuffer({ context: ctx, colorTextures: [tex], destroyAttachments: false });
       const px = ctx.readPixels({ x: 0, y: 0, width: w, height: h, framebuffer: fb }); fb.destroy();
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c2 = cv.getContext('2d'), img = c2.createImageData(w, h);
-      for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+      img.data.set(px.subarray(0, w * h * 4)); // rândurile din placa video sunt deja în ordinea imaginii (glTF nu întoarce textura)
       c2.putImageData(img, 0, 0);
       return await new Promise((res) => cv.toBlob(res, 'image/png'));
     } catch (e) { console.warn('[GeoFS Copilot] template', e); return null; }

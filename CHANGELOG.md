@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.3
+- Fixed: livery templates read from the graphics card were saved upside down.
+- New community livery: GeoFS Copilot gloss black for the Airbus A350.
+
 ## 2.1.2
 - Liveries now also repaint every other texture in the 3D model that uses the same image (e.g. nose and fuselage).
 - Texture info for troubleshooting now lists the model's textures and sizes.
