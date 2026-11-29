@@ -76,6 +76,7 @@
   @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(43,217,107,.7)}70%{box-shadow:0 0 0 9px rgba(43,217,107,0)}100%{box-shadow:0 0 0 0 rgba(43,217,107,0)}}
   .onlist{margin-top:14px;font-size:14px;color:#b9c6da}
   .onlist a{color:#b9f6ca}
+  header .logo{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -90,6 +91,7 @@
       <a href="#/contest" data-r="contest" data-i="nav_contest">Contest</a>
       <a href="#/airlines" data-r="airlines" data-i="nav_air">Airlines</a>
       <a href="#/flights" data-r="flights" data-i="nav_fl">Flights</a>
+      <a href="#/suggestions" data-r="suggestions" data-i="nav_sg">Suggestions</a>
       <a href="#/changelog" data-r="changelog" data-i="nav_cl">Changelog</a>
       <a href="#/install" data-r="install" data-i="nav_in">Install</a>
     </nav>
@@ -119,7 +121,13 @@ const flag = (c) => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].m
 const cname = (c) => { try { return new Intl.DisplayNames([lang], {type:'region'}).of(c); } catch (e) { return c; } };
 let lang = localStorage.getItem('gcLang') || ((navigator.language||'').startsWith('ro') ? 'ro' : 'en');
 const T = {
-  nav_lb:['Leaderboard','Clasament'], nav_cl:['Changelog','Noutăți'], clTitle:['Changelog','Noutăți'], clLead:['What changed in each version of the plugin. When a new version is out, the plugin shows an update notice in GeoFS.','Ce s-a schimbat în fiecare versiune a pluginului (textul e în engleză). Când apare o versiune nouă, pluginul afișează un anunț de actualizare în GeoFS.'], clLatest:['latest','cea mai nouă'], onl:['online','online'], onlineNow:['pilots flying with GeoFS Copilot right now','piloți zboară acum cu GeoFS Copilot'], onlineToday:['today','azi'], onlineTitle:['Pilots online now with GeoFS Copilot (updates every 30 s)','Piloți online acum cu GeoFS Copilot (se actualizează la 30 s)'], notFound:['Not found.','Nu a fost găsit.'], nav_ev:['Events','Evenimente'],
+  nav_lb:['Leaderboard','Clasament'], nav_sg:['Suggestions','Sugestii'],
+  sgTitle:['Suggestions','Sugestii'], sgLead:['Got an idea for the plugin, an event you would like to fly, or found a bug? Tell us here, and vote for the ideas you like – the most voted ones get built first.','Ai o idee pentru plugin, un eveniment pe care ai vrea să-l zbori sau ai găsit o eroare? Scrie-ne aici și votează ideile care îți plac – cele mai votate se fac primele.'],
+  sgCallsign:['Your GeoFS callsign (optional)','Indicativul tău GeoFS (opțional)'], sgText:['Describe your idea or the problem…','Descrie ideea sau problema…'], sgSend:['Send suggestion','Trimite sugestia'],
+  sgSent:['Thank you! Your suggestion is now on the list.','Mulțumim! Sugestia ta a fost adăugată în listă.'], sgTop:['Most voted','Cele mai votate'], sgNew:['Newest','Cele mai noi'],
+  sgNone:['No suggestions yet – be the first!','Încă nu sunt sugestii – fii primul!'], sgReply:['Reply','Răspuns'], sgAnon:['anonymous','anonim'],
+  cat_feature:['💡 Feature','💡 Funcție nouă'], cat_bug:['🐞 Bug','🐞 Eroare'], cat_event:['📅 Event idea','📅 Idee de eveniment'], cat_other:['💬 Other','💬 Altceva'],
+  st_new:['New','Nouă'], st_planned:['Planned','Planificată'], st_done:['Done','Realizată'], st_declined:['Not planned','Nu se face'], nav_cl:['Changelog','Noutăți'], clTitle:['Changelog','Noutăți'], clLead:['What changed in each version of the plugin. When a new version is out, the plugin shows an update notice in GeoFS.','Ce s-a schimbat în fiecare versiune a pluginului (textul e în engleză). Când apare o versiune nouă, pluginul afișează un anunț de actualizare în GeoFS.'], clLatest:['latest','cea mai nouă'], onl:['online','online'], onlineNow:['pilots flying with GeoFS Copilot right now','piloți zboară acum cu GeoFS Copilot'], onlineToday:['today','azi'], onlineTitle:['Pilots online now with GeoFS Copilot (updates every 30 s)','Piloți online acum cu GeoFS Copilot (se actualizează la 30 s)'], notFound:['Not found.','Nu a fost găsit.'], nav_ev:['Events','Evenimente'],
   events:['Events','Evenimente'], evLead:['Group flights and challenges announced by the GeoFS Copilot team. Join them in the plugin (Missions tab) – take off no earlier than 30 minutes before the start and land at the destination during the event to earn the bonus.','Zboruri de grup și provocări anunțate de echipa GeoFS Copilot. Te înscrii din plugin (tab-ul Misiuni). Ca să primești bonusul, decolează cel mult cu 30 de minute înainte de start și aterizează la destinație în timpul evenimentului.'],
   upcoming:['Upcoming','Urmează'], pastEv:['Past events','Evenimente trecute'], noEvents:['No events scheduled right now – check back soon!','Niciun eveniment programat acum – revino curând!'],
   live:['LIVE NOW','ÎN DESFĂȘURARE'], going:['going','înscriși'], finishedN:['finished','au terminat'], results:['Results','Rezultate'], participants:['Signed up','Înscriși'], noResults:['Nobody has finished yet.','Nimeni n-a terminat încă.'], freeRoute:['free route','rută liberă'], nav_daily:['Daily','Provocarea zilei'], nav_contest:['Contest','Concurs'], nav_air:['Airlines','Companii'],
@@ -415,6 +423,77 @@ async function changelog() {
       <ul style="margin:0;padding-left:20px;line-height:1.6">${x.items.map((it) => `<li>${inline(it)}</li>`).join('')}</ul></div>`).join('');
   } catch (e) { document.getElementById('cl').innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
 }
+function voterKey() {
+  let k = null; try { k = localStorage.getItem('gcVoter'); } catch (e) { /* */ }
+  if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('gcVoter', k); } catch (e) { /* */ } }
+  return k;
+}
+async function rpcErr(fn, body) {
+  const r = await fetch(API + fn, {method:'POST', headers:{apikey:KEY,'Content-Type':'application/json'}, body: JSON.stringify(body||{})});
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
+  return j;
+}
+let SG_ADMIN = null; try { SG_ADMIN = sessionStorage.getItem('gcAdminPw'); } catch (e) { /* */ }
+async function suggestions(sort) {
+  sort = sort === 'new' ? 'new' : 'top';
+  const cats = ['feature', 'bug', 'event', 'other'], sts = ['new', 'planned', 'done', 'declined'];
+  const stColor = {new: '#90a4ae', planned: '#40c4ff', done: '#2bd96b', declined: '#ff8a80'};
+  app.innerHTML = `<section><h2>💡 ${t('sgTitle')}</h2><p class="muted">${t('sgLead')}</p>
+    <div class="card" style="padding:14px 16px;margin-bottom:16px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <select id="sgc" style="padding:8px;border-radius:8px;background:#0d1522;color:inherit;border:1px solid var(--line)">${cats.map((c) => `<option value="${c}">${t('cat_' + c)}</option>`).join('')}</select>
+        <input id="sgn" maxlength="30" placeholder="${t('sgCallsign')}" style="flex:1;min-width:180px;padding:8px;border-radius:8px;background:#0d1522;color:inherit;border:1px solid var(--line)">
+      </div>
+      <textarea id="sgt" rows="4" maxlength="1000" placeholder="${t('sgText')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:8px;background:#0d1522;color:inherit;border:1px solid var(--line);resize:vertical;font:inherit"></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px;flex-wrap:wrap"><span class="muted" id="sgm" style="font-size:13px"></span><button class="btn pri" id="sgs">✉ ${t('sgSend')}</button></div>
+    </div>
+    <div class="tabs"><button data-s="top" class="${sort === 'top' ? 'on' : ''}">${t('sgTop')}</button><button data-s="new" class="${sort === 'new' ? 'on' : ''}">${t('sgNew')}</button></div>
+    <div id="sgl"><div class="empty">${t('loading')}</div></div>
+    <p style="text-align:right;margin-top:14px"><a href="#" id="sga" class="muted" style="font-size:12px;opacity:.5">${SG_ADMIN ? '🛡️ admin ✓ (log out)' : '🛡️'}</a></p></section>`;
+  try { const n = localStorage.getItem('gcCallsign'); if (n) document.getElementById('sgn').value = n; } catch (e) { /* */ }
+  app.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { location.hash = '#/suggestions/' + b.dataset.s; });
+  document.getElementById('sga').onclick = (e) => {
+    e.preventDefault();
+    if (SG_ADMIN) { SG_ADMIN = null; try { sessionStorage.removeItem('gcAdminPw'); } catch (x) { /* */ } suggestions(sort); return; }
+    const p = prompt('Admin password'); if (!p) return;
+    SG_ADMIN = p; try { sessionStorage.setItem('gcAdminPw', p); } catch (x) { /* */ } suggestions(sort);
+  };
+  document.getElementById('sgs').onclick = async () => {
+    const m = document.getElementById('sgm'), txt = document.getElementById('sgt').value, cs = document.getElementById('sgn').value;
+    try {
+      try { localStorage.setItem('gcCallsign', cs); } catch (e) { /* */ }
+      await rpcErr('submit_suggestion', {p_voter: voterKey(), p_callsign: cs, p_category: document.getElementById('sgc').value, p_body: txt});
+      document.getElementById('sgt').value = ''; m.style.color = '#2bd96b'; m.textContent = '✓ ' + t('sgSent'); load();
+    } catch (e) { m.style.color = '#ff8a80'; m.textContent = '⚠ ' + e.message; }
+  };
+  async function load() {
+    const box = document.getElementById('sgl');
+    let list;
+    try { list = await rpcErr('get_suggestions', {p_voter: voterKey(), p_sort: sort, p_admin_password: SG_ADMIN || null}); }
+    catch (e) { if (SG_ADMIN) { SG_ADMIN = null; try { sessionStorage.removeItem('gcAdminPw'); } catch (x) { /* */ } box.innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; setTimeout(() => suggestions(sort), 1500); return; } box.innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; return; }
+    if (!list.length) { box.innerHTML = `<div class="card"><div class="empty">${t('sgNone')}</div></div>`; return; }
+    box.innerHTML = list.map((x) => `<div class="card" style="padding:12px 16px;margin-bottom:10px;display:flex;gap:14px;align-items:flex-start;${x.hidden ? 'opacity:.45' : ''}">
+      <button data-v="${x.id}" data-on="${x.voted ? 0 : 1}" title="Vote" style="min-width:54px;padding:6px 0;border-radius:10px;border:1px solid ${x.voted ? '#e040fb' : 'var(--line)'};background:${x.voted ? 'rgba(224,64,251,.15)' : 'transparent'};color:inherit;cursor:pointer;font:inherit"><div>▲</div><b>${fmt(x.votes)}</b></button>
+      <div style="flex:1;min-width:0">
+        <div class="muted" style="font-size:12px">${t('cat_' + x.category)} · <span style="color:${stColor[x.status]}">● ${t('st_' + x.status)}</span> · ${x.callsign ? esc(x.callsign) : t('sgAnon')} · ${ago(x.created_at)}${x.hidden ? ' · hidden' : ''}</div>
+        <div style="white-space:pre-wrap;margin-top:3px">${esc(x.body)}</div>
+        ${x.reply ? `<div style="margin-top:8px;padding:8px 10px;border-left:3px solid #e040fb;background:rgba(224,64,251,.07);border-radius:6px;white-space:pre-wrap"><b>${t('sgReply')}:</b> ${esc(x.reply)}</div>` : ''}
+        ${SG_ADMIN ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center" data-a="${x.id}">
+          <select data-f="st">${sts.map((st) => `<option value="${st}"${st === x.status ? ' selected' : ''}>${t('st_' + st)}</option>`).join('')}</select>
+          <label style="font-size:13px"><input type="checkbox" data-f="hid"${x.hidden ? ' checked' : ''}> hide</label>
+          <input data-f="rep" placeholder="reply" value="${esc(x.reply || '')}" style="flex:1;min-width:160px">
+          <button data-f="save" class="btn" style="padding:4px 10px">Save</button><button data-f="del" class="btn" style="padding:4px 10px;color:#ff8a80">Delete</button></div>` : ''}
+      </div></div>`).join('');
+    box.querySelectorAll('button[data-v]').forEach((b) => b.onclick = async () => { try { await rpcErr('vote_suggestion', {p_voter: voterKey(), p_id: +b.dataset.v, p_on: b.dataset.on === '1'}); load(); } catch (e) { alert(e.message); } });
+    box.querySelectorAll('[data-a]').forEach((row) => {
+      const id = +row.dataset.a, q = (f) => row.querySelector(`[data-f=${f}]`);
+      q('save').onclick = async () => { try { await rpcErr('admin_update_suggestion', {p_password: SG_ADMIN, p_id: id, p_status: q('st').value, p_hidden: q('hid').checked, p_reply: q('rep').value}); load(); } catch (e) { alert(e.message); } };
+      q('del').onclick = async () => { if (!confirm('Delete this suggestion?')) return; try { await rpcErr('admin_delete_suggestion', {p_password: SG_ADMIN, p_id: id}); load(); } catch (e) { alert(e.message); } };
+    });
+  }
+  load();
+}
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (parts[0] === 'pilot' ? 'leaderboard' : parts[0])));
@@ -423,6 +502,7 @@ function route() {
   if (parts[0] === 'flights') return flights();
   if (parts[0] === 'daily') return daily();
   if (parts[0] === 'changelog') return changelog();
+  if (parts[0] === 'suggestions') return suggestions(parts[1]);
   if (parts[0] === 'events') return events();
   if (parts[0] === 'event') return eventPage(parts[1]);
   if (parts[0] === 'contest') return contest(parts[1]);
