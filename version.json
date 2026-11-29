@@ -1,14 +1,14 @@
 {
-  "version": "2.1.3",
+  "version": "2.1.4",
   "date": "2026-11-29",
   "notes_en": [
     "New: liveries! Open Copilot → Aircraft tab → 🎨 Livery",
-    "First GeoFS Copilot livery: gloss black Airbus A350 – one click to apply",
+    "Two GeoFS Copilot liveries for the Airbus A350: Black & Gold and Gloss Black – one click to apply",
     "Paint your own: download the template, draw over it and upload it back (only you see it)"
   ],
   "notes_ro": [
     "Nou: livrele! Deschide Copilot → tab-ul Avion → 🎨 Livrea",
-    "Prima livrea GeoFS Copilot: Airbus A350 negru lucios – se aplică dintr-un clic",
+    "Două livrele GeoFS Copilot pentru Airbus A350: Black & Gold și Gloss Black – se aplică dintr-un clic",
     "Pictează-ți propria livrea: descarcă șablonul, desenează peste el și încarcă-l înapoi (doar tu o vezi)"
   ]
 }
