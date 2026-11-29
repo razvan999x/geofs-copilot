@@ -90,6 +90,7 @@
       <a href="#/contest" data-r="contest" data-i="nav_contest">Contest</a>
       <a href="#/airlines" data-r="airlines" data-i="nav_air">Airlines</a>
       <a href="#/flights" data-r="flights" data-i="nav_fl">Flights</a>
+      <a href="#/changelog" data-r="changelog" data-i="nav_cl">Changelog</a>
       <a href="#/install" data-r="install" data-i="nav_in">Install</a>
     </nav>
     <a class="online" id="online" href="#/" title="Pilots online now with GeoFS Copilot"><i></i><b>–</b> <span data-i="onl">online</span></a>
@@ -118,7 +119,7 @@ const flag = (c) => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].m
 const cname = (c) => { try { return new Intl.DisplayNames([lang], {type:'region'}).of(c); } catch (e) { return c; } };
 let lang = localStorage.getItem('gcLang') || ((navigator.language||'').startsWith('ro') ? 'ro' : 'en');
 const T = {
-  nav_lb:['Leaderboard','Clasament'], onl:['online','online'], onlineNow:['pilots flying with GeoFS Copilot right now','piloți zboară acum cu GeoFS Copilot'], onlineToday:['today','azi'], onlineTitle:['Pilots online now with GeoFS Copilot (updates every 30 s)','Piloți online acum cu GeoFS Copilot (se actualizează la 30 s)'], notFound:['Not found.','Nu a fost găsit.'], nav_ev:['Events','Evenimente'],
+  nav_lb:['Leaderboard','Clasament'], nav_cl:['Changelog','Noutăți'], clTitle:['Changelog','Noutăți'], clLead:['What changed in each version of the plugin. When a new version is out, the plugin shows an update notice in GeoFS.','Ce s-a schimbat în fiecare versiune a pluginului (textul e în engleză). Când apare o versiune nouă, pluginul afișează un anunț de actualizare în GeoFS.'], clLatest:['latest','cea mai nouă'], onl:['online','online'], onlineNow:['pilots flying with GeoFS Copilot right now','piloți zboară acum cu GeoFS Copilot'], onlineToday:['today','azi'], onlineTitle:['Pilots online now with GeoFS Copilot (updates every 30 s)','Piloți online acum cu GeoFS Copilot (se actualizează la 30 s)'], notFound:['Not found.','Nu a fost găsit.'], nav_ev:['Events','Evenimente'],
   events:['Events','Evenimente'], evLead:['Group flights and challenges announced by the GeoFS Copilot team. Join them in the plugin (Missions tab) – take off no earlier than 30 minutes before the start and land at the destination during the event to earn the bonus.','Zboruri de grup și provocări anunțate de echipa GeoFS Copilot. Te înscrii din plugin (tab-ul Misiuni). Ca să primești bonusul, decolează cel mult cu 30 de minute înainte de start și aterizează la destinație în timpul evenimentului.'],
   upcoming:['Upcoming','Urmează'], pastEv:['Past events','Evenimente trecute'], noEvents:['No events scheduled right now – check back soon!','Niciun eveniment programat acum – revino curând!'],
   live:['LIVE NOW','ÎN DESFĂȘURARE'], going:['going','înscriși'], finishedN:['finished','au terminat'], results:['Results','Rezultate'], participants:['Signed up','Înscriși'], noResults:['Nobody has finished yet.','Nimeni n-a terminat încă.'], freeRoute:['free route','rută liberă'], nav_daily:['Daily','Provocarea zilei'], nav_contest:['Contest','Concurs'], nav_air:['Airlines','Companii'],
@@ -392,6 +393,28 @@ async function eventPage(id) {
       <div><h2>👥 ${t('participants')} (${d.going.length})</h2><div class="card" style="padding:12px 16px">${d.going.length ? d.going.map((g) => `<a href="#/pilot/${g.pilot_id}">${esc(g.callsign)}</a>`).join(' · ') : '<span class="muted">—</span>'}</div></div></div></section>`;
   } catch (e) { app.innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
 }
+async function changelog() {
+  app.innerHTML = `<section><h2>📝 ${t('clTitle')}</h2><p class="muted">${t('clLead')}</p><div id="cl"><div class="empty">${t('loading')}</div></div>
+    <p class="muted" style="font-size:13px"><a href="https://github.com/razvan999x/geofs-copilot/blob/main/CHANGELOG.md" target="_blank" rel="noopener">GitHub →</a></p></section>`;
+  try {
+    const r = await fetch('https://raw.githubusercontent.com/razvan999x/geofs-copilot/main/CHANGELOG.md?t=' + Math.floor(Date.now() / 300000));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const md = await r.text();
+    const inline = (x) => esc(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '<code>$1</code>');
+    const vers = [];
+    md.split('\n').forEach((line) => {
+      const h = line.match(/^##\s+(.+)/);
+      if (h) { vers.push({ v: h[1].trim(), items: [] }); return; }
+      const b = line.match(/^\s*[-*]\s+(.+)/);
+      if (b && vers.length) vers[vers.length - 1].items.push(b[1]);
+    });
+    // doar ce îi interesează pe jucători: fără notele despre administrare
+    const shown = vers.map((x) => ({ v: x.v, items: x.items.filter((i) => !/\badmin/i.test(i)) })).filter((x) => x.items.length);
+    document.getElementById('cl').innerHTML = shown.map((x, i) => `<div class="card" style="padding:14px 16px;margin-bottom:10px${i === 0 ? ';border-color:#2bd96b' : ''}">
+      <div style="font-weight:800;font-size:18px;margin-bottom:4px">v${esc(x.v)}${i === 0 ? ` <span style="font-size:12px;color:#2bd96b;border:1px solid #2bd96b;border-radius:999px;padding:1px 8px;vertical-align:middle">${t('clLatest')}</span>` : ''}</div>
+      <ul style="margin:0;padding-left:20px;line-height:1.6">${x.items.map((it) => `<li>${inline(it)}</li>`).join('')}</ul></div>`).join('');
+  } catch (e) { document.getElementById('cl').innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
+}
 function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.r === (parts[0] === 'pilot' ? 'leaderboard' : parts[0])));
@@ -399,6 +422,7 @@ function route() {
   if (parts[0] === 'leaderboard') return leaderboard(parts[1]);
   if (parts[0] === 'flights') return flights();
   if (parts[0] === 'daily') return daily();
+  if (parts[0] === 'changelog') return changelog();
   if (parts[0] === 'events') return events();
   if (parts[0] === 'event') return eventPage(parts[1]);
   if (parts[0] === 'contest') return contest(parts[1]);
