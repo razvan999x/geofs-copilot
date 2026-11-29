@@ -176,8 +176,8 @@ TC = None if STYLE == 'gold' else (255, 255, 255)
 place(text_layer('GeoFS Copilot', 860, 100, G), 720, 3022, 'v')        # side 1
 place(text_layer('GeoFS Copilot', 860, 100, G), 720 + 140, 3818, 'h')  # side 2 (mirrored)
 place(text_layer('GeoFS Copilot', 1450, 210, G), 1900, 2455, 'v')      # belly
-place(text_layer('GeoFS', 380, 110, G if STYLE == 'gold' else False, TC), 430, 80)          # left tail
-place(text_layer('GeoFS', 400, 115, G if STYLE == 'gold' else False, TC), 3260, 80, 'r')    # right tail
+place(text_layer('GeoFS', 380, 110, G if STYLE == 'gold' else False, TC), 430, 80, 'v')     # left tail
+place(text_layer('GeoFS', 400, 115, G if STYLE == 'gold' else False, TC), 3260, 80, 'v')    # right tail
 img.convert('RGB').save(f'livery-{STYLE}.jpg', quality=92)
 img.save('preview_full.png')
 img.convert('RGB').resize((1024, 1024)).save('preview.png')
