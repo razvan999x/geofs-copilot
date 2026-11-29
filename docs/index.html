@@ -342,7 +342,7 @@ function evCard(e) {
   return `<a href="#/event/${e.id}" class="card" style="display:block;padding:14px 16px;margin-bottom:10px;text-decoration:none;color:inherit;${live ? 'border-color:#ff5252' : ''}">
     <div class="muted" style="font-size:13px">${live ? `<b style="color:#ff5252">🔴 ${t('live')}</b> · ` : ''}${esc(when)}</div>
     <div style="font-size:19px;font-weight:800;margin:2px 0">${esc(e.title)}</div>
-    <div>${e.dep || e.arr ? `${esc(e.dep || '…')} → ${esc(e.arr || '…')}` : t('freeRoute')}${e.aircraft ? ` · ✈ ${esc(e.aircraft)}` : ''}${reward ? ` · <b>${reward}</b>` : ''} · 👥 ${fmt(e.going)} ${t('going')} · ✓ ${fmt(e.finished)} ${t('finishedN')}</div></a>`;
+    <div>${e.dep || e.arr ? `${esc(e.dep || '…')} → ${e.via ? esc(e.via) + ' → ' : ''}${esc(e.arr || '…')}${e.via ? ` <span class="muted">(${lang === 'ro' ? 'cu escală' : 'with stopover'})</span>` : ''}` : t('freeRoute')}${e.aircraft ? ` · ✈ ${esc(e.aircraft)}` : ''}${reward ? ` · <b>${reward}</b>` : ''} · 👥 ${fmt(e.going)} ${t('going')} · ✓ ${fmt(e.finished)} ${t('finishedN')}</div></a>`;
 }
 function eventsGuide() {
   const ro = lang === 'ro';

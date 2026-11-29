@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      1.9.4
+// @version      1.9.5
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '1.9.4';
+  const VERSION = '1.9.5';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -4546,12 +4546,20 @@ function gcrMain() {
     catch (err) { ui.toast(err.message); }
     loadEvents(true);
   }
+  /** Traseul evenimentului: cu escală, întâi escala, apoi destinația finală. */
+  function setEventRoute(e) {
+    if (!e.arr) return;
+    if (!e.via) { setSingleDestination(e.arr); return; }
+    TRIP.stops = [{ apt: e.via, mode: 'land' }, { apt: e.arr, mode: 'land' }]; TRIP.from = 0; saveTrip();
+    applyTripTarget();
+    ui.toast(L(`Traseu: escală la ${aptName(e.via)} (${e.via}), apoi ${aptName(e.arr)} (${e.arr}). Aterizează și oprește la escală, apoi decolează din nou.`, `Route: stopover at ${aptName(e.via)} (${e.via}), then ${aptName(e.arr)} (${e.arr}). Land and stop at the stopover, then take off again.`), 9000);
+  }
   function eventGoDep(e) {
     if (!DB.loaded) { ui.toast(L('Baza de aeroporturi se încarcă…', 'Airport database is loading…')); return; }
     const r = bestRunway(e.dep); if (!r) { ui.toast(L('Nu găsesc aeroportul de plecare.', 'Departure airport not found.')); return; }
     if (MISSION && MISSION.state === 'flying') { ui.toast(L('Termină sau anulează misiunea înainte.', 'Finish or cancel your mission first.')); return; }
     if (geofs.autopilot.on) geofs.autopilot.turnOff(); disengage(true);
-    positionOnRunway(r, () => { if (e.arr) setSingleDestination(e.arr); });
+    positionOnRunway(r, () => setEventRoute(e));
   }
   function renderEventsBox(box) {
     box.innerHTML = '';
@@ -4565,14 +4573,15 @@ function gcrMain() {
       const t = el('div', { style: 'font-size:14px;font-weight:700' }); t.textContent = e.title;
       box.append(el('div', { class: 'gcr-destcard', style: `margin-top:4px;border-color:${evLive(e) ? '#ff5252' : '#40c4ff'}` },
         el('div', { class: 'gcr-muted', style: 'font-size:11px' }, evWhen(e)), t,
-        el('div', {}, [e.dep && e.arr ? `${e.dep} → ${e.arr}` : e.arr ? `→ ${e.arr}` : e.dep ? `${L('din', 'from')} ${e.dep}` : L('rută liberă', 'free route'),
+        el('div', {}, [e.dep && e.arr ? `${e.dep} → ${e.via ? e.via + ' → ' : ''}${e.arr}` : e.arr ? `→ ${e.via ? e.via + ' → ' : ''}${e.arr}` : e.dep ? `${L('din', 'from')} ${e.dep}` : L('rută liberă', 'free route'),
+          e.via ? '🔁 ' + L('cu escală', 'with stopover') : null,
           e.aircraft ? `✈ ${e.aircraft}` : null, evReward(e) || null, `👥 ${e.going}`].filter(Boolean).join(' · ')),
         e.description ? desc : null,
         e.done ? el('div', { style: 'color:#4cff8f' }, '✓ ' + L('Ai terminat evenimentul!', 'You completed this event!'))
           : el('div', { class: 'gcr-row' },
             el('button', { class: 'gcr-btn sm' + (e.joined ? '' : ' ok'), onclick: () => rsvp(e, !e.joined) }, e.joined ? '✓ ' + L('Înscris (renunță)', 'Joined (leave)') : L('Mă înscriu', 'Join')),
             e.dep ? el('button', { class: 'gcr-btn sm', onclick: () => eventGoDep(e) }, '🛫 ' + L('Mergi la plecare', 'Go to departure')) : null,
-            e.arr ? el('button', { class: 'gcr-btn sm', onclick: () => setSingleDestination(e.arr) }, '🧭 ' + L('Traseu', 'Route')) : null,
+            e.arr ? el('button', { class: 'gcr-btn sm', onclick: () => setEventRoute(e) }, '🧭 ' + L('Traseu', 'Route')) : null,
             el('a', { href: `${ONLINE.site}#/event/${e.id}`, target: '_blank', rel: 'noopener', class: 'gcr-link' }, L('detalii →', 'details →')))));
     });
   }
@@ -4580,7 +4589,7 @@ function gcrMain() {
     const e = EVENTS.data && EVENTS.data.upcoming.find((x) => x.joined && !x.done && evLive(x));
     if (!e) return null;
     const by = new Date(evEnd(e)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    return [`📅 ${e.title}: ${e.arr ? L(`aterizează la ${e.arr} până la ${by}`, `land at ${e.arr} by ${by}`) : L(`zboară până la ${by}`, `fly until ${by}`)}`, 'i'];
+    return [`📅 ${e.title}: ${e.arr ? L(`aterizează la ${e.via ? e.via + ', apoi la ' : ''}${e.arr} până la ${by}`, `land at ${e.via ? e.via + ', then ' : ''}${e.arr} by ${by}`) : L(`zboară până la ${by}`, `fly until ${by}`)}`, 'i'];
   }
   function eventOnResult(res) {
     if (!res || !res.event) return;
