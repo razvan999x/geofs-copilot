@@ -4,13 +4,25 @@
       "aircraft": "24",
       "name": "GeoFS Copilot — Black & Gold",
       "author": "GeoFS Copilot",
-      "textures": { "texture_": "a350/geofs-copilot-a350-gold.jpg" }
+      "textures": {
+        "texture_": "a350/geofs-copilot-a350-gold.jpg"
+      }
     },
     {
       "aircraft": "24",
       "name": "GeoFS Copilot — Gloss Black",
       "author": "GeoFS Copilot",
-      "textures": { "texture_": "a350/geofs-copilot-a350.jpg" }
+      "textures": {
+        "texture_": "a350/geofs-copilot-a350.jpg"
+      }
+    },
+    {
+      "aircraft": "4",
+      "name": "GeoFS Copilot — Lime",
+      "author": "GeoFS Copilot",
+      "textures": {
+        "texture_": "b737/geofs-copilot-737-lime.jpg"
+      }
     }
   ]
 }
