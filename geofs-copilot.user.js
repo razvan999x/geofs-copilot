@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.1.4
+// @version      2.1.5
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.1.4';
+  const VERSION = '2.1.5';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -3363,13 +3363,15 @@ function gcrMain() {
     // teleportare (salt mare de poziție) = zborul se anulează
     if (FLTS.last && distM(FLTS.last[0], FLTS.last[1], lat, lon) > 8000 && now - FLTS.last[2] < 2000) { if (FLT && !FLT.lesson) FLT = null; }
     FLTS.last = [lat, lon, now];
-    if (!onG) { FLTS.airT = FLTS.airT || now; FLTS.groundT = 0; } else { FLTS.groundT = FLTS.groundT || now; FLTS.airT = 0; }
+    // pe piste în pantă / teren denivelat avionul „sare” scurt de pe sol: săriturile sub 3 s nu contează ca decolare
+    if (!onG) { FLTS.airT = FLTS.airT || now; if (now - FLTS.airT > 3000) FLTS.groundT = 0; } else { FLTS.groundT = FLTS.groundT || now; FLTS.airT = 0; }
     if (!FLT && !onG && now - FLTS.airT > 5000 && (v.haglFeet || 0) > 50) {
       const near = DB.loaded ? nearestAirports(lat, lon, 1)[0] : null;
       FLT = { t0: now - 5000, dep: near && near.d < 5 * NM ? near.apt : null, aircraft: acName(),
         fuel0: FUEL.kg, dist: 0, track: [[+lat.toFixed(5), +lon.toFixed(5), Math.round(altM)]], lastPt: now, emergency: null, missionPay: 0 };
     }
     if (!FLT) return;
+    if (!onG && FLT.tLand && now - FLTS.airT <= 3000) return; // săritură scurtă după aterizare
     if (!onG) {
       FLT.dist += ((v.groundSpeedKnt || 0) * 0.1) / 3600;
       if (now - FLT.lastPt > 10000) { FLT.track.push([+lat.toFixed(5), +lon.toFixed(5), Math.round(altM)]); FLT.lastPt = now; }
@@ -3406,7 +3408,7 @@ function gcrMain() {
     ui.renderLog && ui.renderLog();
   }
   function decimate(arr, max) { if (arr.length <= max) return arr; const step = arr.length / max; const out = []; for (let i = 0; i < arr.length; i += step) out.push(arr[Math.floor(i)]); out.push(arr[arr.length - 1]); return out; }
-  function careerOnLanding(landingRec) { if (FLT) FLT.landing = landingRec; }
+  function careerOnLanding(landingRec) { if (FLT) FLT.landing = landingRec; FLTS.lastLandingId = landingRec.date; try { dailyOnLanding(landingRec); } catch (e) { /* */ } }
   function careerOnMission(pay, type, result) { if (FLT) { FLT.missionPay = pay; FLT.missionType = type; FLT.missionResult = result; } else { const f = LOGB.list[0]; if (f && Date.now() - f.t < 3 * 3600000 && !f.mission_type) { f.mission_pay = pay; f.mission_type = type; f.mission_result = result; saveLog(); } } }
 
   function download(name, text, mime) {
@@ -3521,11 +3523,26 @@ function gcrMain() {
       ui.renderCareer && ui.renderCareer();
     } catch (e) { console.warn('[GeoFS Copilot] cloud save', e.message); } finally { CLOUD.busy = false; }
   }
+  /** Când progresul local e mai nou decât cel din cloud: păstrăm localul, dar preluăm din cloud ce lipsește aici. */
+  function fillFromCloud(st) {
+    let ch = false;
+    if (st.airline && st.airline.name && (!AIR || !AIR.name || ((st.airline.fleet || []).length > (AIR.fleet || []).length))) { AIR = st.airline; store.set('geofsCopilotRO.airline', AIR); ch = true; }
+    if ((st.xp || 0) > CAREER.xp) { CAREER.xp = st.xp; ch = true; }
+    (st.ratings || []).forEach((r) => { if (!CAREER.ratings.includes(r)) { CAREER.ratings.push(r); ch = true; } });
+    Object.entries(st.ach || {}).forEach(([k, v]) => { if (!CAREER.ach[k]) { CAREER.ach[k] = v; ch = true; } });
+    Object.entries(st.lessons || {}).forEach(([k, v]) => { if (!CAREER.lessons[k]) { CAREER.lessons[k] = v; ch = true; } });
+    Object.entries(st.passport || {}).forEach(([k, v]) => { if (!PASS.apts[k]) { PASS.apts[k] = v; ch = true; } });
+    if (st.streak && (!CAREER.streak || st.streak.day > CAREER.streak.day)) { CAREER.streak = st.streak; ch = true; }
+    if (!ch) return;
+    store.set('geofsCopilotRO.passport', PASS); saveCareer();
+    ui.renderAirline && ui.renderAirline(); ui.renderCareer && ui.renderCareer();
+  }
   async function cloudInit() {
     if (!settings.onlineSync) return;
     try {
       const res = await rpc('get_state', { p_key: CAREER.key });
       if (res && res.state && (res.state.t || 0) > (CAREER.stateT || 0)) { applyState(res.state); ui.toast(L('Progresul tău a fost încărcat din cloud ☁️', 'Your progress was loaded from the cloud ☁️'), 5000); }
+      else if (res && res.state) fillFromCloud(res.state); // acest calculator e mai nou, dar nu pierdem ce există doar în cloud (ex. compania aeriană)
       if (res && res.pilot_id) { CAREER.pilotId = res.pilot_id; CAREER.rankPos = res.rank_pos; }
     } catch (e) { /* pilot nou sau server indisponibil */ }
     cloudSave(true);
@@ -3841,18 +3858,32 @@ function gcrMain() {
     setTimeout(() => { try { if (controls.gear.target === 0) controls.setters.setGearUp.set(); } catch (e) { /* */ } }, 1500);
     ui.toast(L(`🏆 Provocarea zilei: aterizează la ${aptName(d.icao)}, pista ${r.ident}. Ești pe finală – urmează caseta de instrucțiuni.`, `🏆 Daily challenge: land at ${aptName(d.icao)}, runway ${r.ident}. You are on final – follow the instruction box.`), 9000);
   }
-  async function dailyAfterFlight(rec) {
+  /** Provocarea zilei se trimite imediat la aterizare (nu mai depinde de încheierea și publicarea zborului). */
+  function dailyOnLanding(l) {
+    if (!l || l.apt === '?' || l.score == null) return;
+    const d = DAILY.data; if (!d || l.apt !== d.icao) return;
+    dailySubmit({ arr: l.apt, landing_score: l.score, landing_vs: l.vs, landing_g: l.g, cl_m: l.clM, tdz_m: l.tdzM, aircraft: acName() }, l.date);
+  }
+  async function dailyAfterFlight(rec) { // rezervă: dacă la aterizare nu s-a putut trimite (ex. pilot nou, încă necunoscut serverului)
+    if (!rec || rec.landing_score == null) return;
+    const lid = FLTS.lastLandingId; if (lid && DAILY.sent && DAILY.sent[lid]) return;
+    dailySubmit(rec, lid || ('f' + rec.t));
+  }
+  async function dailySubmit(rec, lid) {
     const d = DAILY.data;
-    if (!settings.onlineSync || !d || !rec || rec.arr !== d.icao || rec.landing_score == null || rec.tdz_m == null || !CAREER.pilotId) return;
+    if (!settings.onlineSync || !d || !rec || rec.arr !== d.icao || rec.landing_score == null) return;
+    DAILY.sent = DAILY.sent || {};
+    if (lid && DAILY.sent[lid]) return;
     if (d.day !== utcDay()) { await loadDaily(true); if (!DAILY.data || DAILY.data.icao !== rec.arr) return; }
     try {
-      const res = await rpc('submit_daily', { p_key: CAREER.key, p_icao: rec.arr, p_score: rec.landing_score, p_vs: rec.landing_vs, p_g: rec.landing_g, p_cl: rec.cl_m, p_tdz: rec.tdz_m, p_aircraft: rec.aircraft });
+      const res = await rpc('submit_daily', { p_key: CAREER.key, p_icao: rec.arr, p_score: rec.landing_score, p_vs: Math.max(-6000, Math.min(500, rec.landing_vs || 0)), p_g: rec.landing_g, p_cl: rec.cl_m, p_tdz: rec.tdz_m, p_aircraft: rec.aircraft });
+      if (lid) DAILY.sent[lid] = true;
       DAILY.mine = { day: utcDay(), pos: res.pos, players: res.players, score: res.best && res.best.score, vs: res.best && res.best.vs };
       store.set('geofsCopilotRO.daily', DAILY.mine);
       if (res.xp != null && res.xp > CAREER.xp) { CAREER.xp = res.xp; saveCareer(); }
       unlock('daily');
       if (res.pos <= 3 && res.players >= 3) unlock('daily_top3');
-      setTimeout(() => ui.toast(L(`🏆 Provocarea zilei: cel mai bun scor ${DAILY.mine.score} · locul #${res.pos} din ${res.players}. Poți încerca de câte ori vrei azi!`, `🏆 Daily challenge: best score ${DAILY.mine.score} · #${res.pos} of ${res.players}. You can retry as often as you like today!`), 9000), 13000);
+      setTimeout(() => ui.toast(L(`🏆 Provocarea zilei: cel mai bun scor ${DAILY.mine.score} · locul #${res.pos} din ${res.players}. Poți încerca de câte ori vrei azi!`, `🏆 Daily challenge: best score ${DAILY.mine.score} · #${res.pos} of ${res.players}. You can retry as often as you like today!`), 9000), 4000);
       loadDaily(true);
     } catch (e) { console.warn('[GeoFS Copilot] daily', e.message); }
   }
@@ -4122,6 +4153,23 @@ function gcrMain() {
     ui.toast(L(`🏢 ${name} (${code}) a fost înființată, cu hub la ${aptName(here.apt)}! Cumpără primul avion.`, `🏢 ${name} (${code}) founded, hub at ${aptName(here.apt)}! Buy your first aircraft.`), 9000);
     ui.renderAirline && ui.renderAirline();
   }
+  const HUB_MOVE_COST = 25000;
+  /** Mută hub-ul companiei pe aeroportul unde ești acum (la sol). Rutele avioanelor se reiau de la noul hub. */
+  function moveHub() {
+    if (!AIR) return;
+    const [lat, lon] = sim.lla(); const here = DB.loaded ? nearestAirports(lat, lon, 1, null, 0)[0] : null;
+    if (!here || here.d > 4 * NM || !sim.onGround()) { ui.toast(L('Ca să muți hub-ul, trebuie să fii la sol pe noul aeroport.', 'To move your hub, be on the ground at the new airport.')); return; }
+    if (here.apt === AIR.hub) { ui.toast(L('Ești deja la hub.', 'You are already at your hub.')); return; }
+    if (ECON.balance < HUB_MOVE_COST) { ui.toast(L(`Mutarea hub-ului costă ${money(HUB_MOVE_COST)}.`, `Moving the hub costs ${money(HUB_MOVE_COST)}.`)); return; }
+    if (!confirm(L(`Muți hub-ul ${AIR.name} de la ${AIR.hub} la ${here.apt} pentru ${money(HUB_MOVE_COST)}? Avioanele rămân, dar rutele trebuie alese din nou.`, `Move the ${AIR.name} hub from ${AIR.hub} to ${here.apt} for ${money(HUB_MOVE_COST)}? Your aircraft stay, but their routes must be assigned again.`))) return;
+    airCollect();
+    ECON.balance -= HUB_MOVE_COST; saveEcon();
+    AIR.hub = here.apt; AIR.fleet.forEach((a) => { a.route = null; a.routeNm = 0; });
+    AIR.pioneer = airPioneered();
+    saveAir();
+    ui.toast(L(`🏢 Hub-ul ${AIR.name} e acum la ${aptName(here.apt)}.`, `🏢 ${AIR.name} is now based at ${aptName(here.apt)}.`), 8000);
+    ui.renderAirline && ui.renderAirline();
+  }
   function buyAircraft(cls) {
     if (!AIR) return;
     if (AIR.fleet.length >= AIR_MAX_FLEET) { ui.toast(L('Flota a ajuns la maximum.', 'Your fleet is at the maximum size.')); return; }
@@ -4255,7 +4303,8 @@ function gcrMain() {
         el('div', { class: 'gcr-bar', style: 'margin:6px 0 3px' }, el('div', { style: `width:${Math.round((hrs / 24) * 100)}%;background:${hrs >= 24 ? '#ff9100' : '#4cff8f'}` })),
         el('div', {}, `${L('De încasat', 'Ready to collect')}: `, el('b', { style: `color:${pend >= 0 ? '#4cff8f' : '#ff8a80'}` }, money(pend)), el('span', { class: 'gcr-muted' }, ` · ${money(rate)}/h · ${hrs.toFixed(1)}/24 h${hrs >= 24 ? L(' – PLIN', ' – FULL') : ''}`)),
         el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm ok', onclick: () => { airCollect(); ui.renderAirline(); ui.renderMissions && ui.renderMissions(); } }, '💰 ' + L('Încasează', 'Collect')),
-          el('span', { class: 'gcr-muted' }, `${L('Total câștigat', 'Total earned')}: ${money(AIR.earned || 0)} · ${L('sold', 'balance')} ${money(ECON.balance)}`))));
+          el('span', { class: 'gcr-muted' }, `${L('Total câștigat', 'Total earned')}: ${money(AIR.earned || 0)} · ${L('sold', 'balance')} ${money(ECON.balance)}`)),
+        el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm', onclick: moveHub }, '📍 ' + L(`Mută hub-ul aici (${money(HUB_MOVE_COST)})`, `Move hub here (${money(HUB_MOVE_COST)})`)))));
       try { const cc = contractCard(); if (cc) box.append(cc); } catch (e) { /* */ }
       // flota
       const dests = airPioneered();

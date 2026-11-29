@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.5
+- Daily challenge: your landing is now sent the moment you touch down, instead of waiting for the flight to end and upload. Landings at airports with an approximate runway position count too.
+- Short bounces after touchdown (sloped mountain runways, uneven ground) no longer restart the flight, so it ends and is recorded normally.
+- Using two computers: if this computer has newer progress, anything that exists only in the cloud (such as your airline, achievements and passport) is now kept instead of being lost.
+- Airline: new “Move hub here” button ($25,000). Your aircraft stay; assign their routes again from the new hub.
+- New community livery: GeoFS Copilot Lime for the Boeing 737-700.
+
 ## 2.1.4
 - Fixed: after reloading the page, GeoFS could paint its own livery over yours (only the nose kept your colours).
 - New community livery: GeoFS Copilot Black & Gold for the Airbus A350.

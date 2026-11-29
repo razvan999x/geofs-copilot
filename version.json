@@ -1,14 +1,14 @@
 {
-  "version": "2.1.4",
+  "version": "2.1.5",
   "date": "2026-11-29",
   "notes_en": [
-    "New: liveries! Open Copilot → Aircraft tab → 🎨 Livery",
-    "Two GeoFS Copilot liveries for the Airbus A350: Black & Gold and Gloss Black – one click to apply",
-    "Paint your own: download the template, draw over it and upload it back (only you see it)"
+    "Daily challenge landings are recorded right at touchdown – mountain airports like Lukla now count",
+    "Airline: move your hub to the airport you are at; your airline now stays in sync across computers",
+    "Liveries: Copilot → Aircraft tab → 🎨 Livery – new Lime livery for the 737-700, plus Black & Gold and Gloss Black for the A350"
   ],
   "notes_ro": [
-    "Nou: livrele! Deschide Copilot → tab-ul Avion → 🎨 Livrea",
-    "Două livrele GeoFS Copilot pentru Airbus A350: Black & Gold și Gloss Black – se aplică dintr-un clic",
-    "Pictează-ți propria livrea: descarcă șablonul, desenează peste el și încarcă-l înapoi (doar tu o vezi)"
+    "Aterizările din provocarea zilei se înregistrează imediat la contact – contează și aeroporturile montane, ca Lukla",
+    "Companie: îți poți muta hub-ul pe aeroportul unde ești; compania rămâne sincronizată pe toate calculatoarele",
+    "Livrele: Copilot → tab-ul Avion → 🎨 Livrea – livrea nouă Lime pentru 737-700, plus Black & Gold și Gloss Black pentru A350"
   ]
 }

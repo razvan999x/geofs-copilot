@@ -81,16 +81,17 @@ def text_img(txt, w, h, color):
     return lay
 
 TR = {'id': lambda i: i, 'v': lambda i: i.transpose(Image.FLIP_TOP_BOTTOM),
+      'r180': lambda i: i.transpose(Image.ROTATE_180),
       'r90': lambda i: i.transpose(Image.ROTATE_90), 'r90h': lambda i: i.transpose(Image.ROTATE_90).transpose(Image.FLIP_LEFT_RIGHT)}
 
 def place(txt, cx, cy, w, h, color, tr):
     lay = TR[tr](text_img(txt, w, h, color))
     pim.alpha_composite(lay, (int(cx - lay.width / 2), int(cy - lay.height / 2)))
 
-# fuselage: lower half reads normally, upper half is its vertical mirror
+# fuselage: lower half reads normally, upper half is the same text turned 180° (checked in the sim)
 fx, fy = 2330, 735
 place('GeoFS Copilot', fx, fy, 1000, 110, DG, 'id')
-place('GeoFS Copilot', fx, 2 * C - fy, 1000, 110, DG, 'v')
+place('GeoFS Copilot', fx, 2 * C - fy, 1000, 110, DG, 'r180')
 # tail (same transforms as the original logos there)
 place('GeoFS', 524, 3356, 420, 150, LIME, 'r90')
 place('GeoFS', 311, 3770, 420, 150, LIME, 'r90h')
