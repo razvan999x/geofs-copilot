@@ -15,7 +15,7 @@
   const STYLES = [['solid', ['Solid colour', 'Culoare simplă']], ['gold', ['Gold metallic', 'Auriu metalic']], ['silver', ['Silver metallic', 'Argintiu metalic']], ['grad', ['Two-colour gradient', 'Gradient în două culori']]];
   let META = null;
   const loadMeta = async () => META || (META = await (await fetch(ED + 'meta.json?v=1')).json());
-  const acName = (id) => (META && META[id] ? META[id].name : 'Aircraft ' + id);
+  const acName = (id, nm) => (META && META[id] ? META[id].name : nm || 'Aircraft ' + id);
 
   /* ---------------- rendering ---------------- */
   const assetCache = {};
@@ -108,7 +108,11 @@
     app.innerHTML = `<section><h2>🎨 ${LL('Liveries', 'Livrele')}</h2>
       <p class="muted">${LL('Paint an aircraft in the editor and share it with everyone. In GeoFS, open Copilot → Aircraft tab → 🎨 Livery: every livery for the aircraft you are flying is listed there, ready to apply with one click. Only you see your livery; other pilots see their own.',
         'Pictează un avion în editor și împarte-l cu toată lumea. În GeoFS deschizi Copilot → tab-ul Avion → 🎨 Livrea: acolo apar toate livrelele pentru avionul cu care zbori, gata de aplicat dintr-un clic. Livreaua o vezi doar tu; ceilalți piloți o văd pe a lor.')}</p>
-      <p><a class="btn pri" href="#/livery-editor">🖌️ ${LL('Open the livery editor', 'Deschide editorul de livrele')}</a></p>
+      <div class="card" style="padding:14px 16px;margin:10px 0 14px"><b>🎨 ${LL('Livery Studio – in the game', 'Livery Studio – în joc')}</b>
+        <p class="muted" style="margin:6px 0 0">${LL('The full editor runs inside GeoFS and repaints the aircraft live: colour any part (magic-wand selection), brush, shapes, texts in 12 fonts (gold, silver, chrome, gradients) and your own images, on every aircraft. Open Copilot → Aircraft tab → 🎨 Livery → <b>Livery Studio</b>. Liveries with uploaded images appear here after an admin approves them.',
+          'Editorul complet rulează în GeoFS și repictează avionul pe loc: colorezi orice parte (selecție cu bagheta), pensulă, forme, texte în 12 fonturi (auriu, argintiu, crom, gradient) și imaginile tale, pe orice avion. Deschide Copilot → tab-ul Avion → 🎨 Livrea → <b>Livery Studio</b>. Livrelele cu imagini încărcate apar aici după ce le aprobă un admin.')}</p></div>
+      <p><a class="btn" href="#/livery-editor">🖌️ ${LL('Quick editor on the website (A350, 737)', 'Editor rapid pe site (A350, 737)')}</a></p>
+      ${SG_ADMIN ? `<div id="lvpend"></div>` : ''}
       <div class="tabs" id="lvs"><button data-s="new" class="${sort !== 'top' ? 'on' : ''}">${LL('Newest', 'Cele mai noi')}</button><button data-s="top" class="${sort === 'top' ? 'on' : ''}">${LL('Most liked', 'Cele mai apreciate')}</button>
         <span style="flex:1"></span>${['all', ...Object.keys(META)].map((a) => `<button data-a="${a}" class="${(acF || 'all') === a ? 'on' : ''}">${a === 'all' ? LL('All aircraft', 'Toate avioanele') : esc(acName(a))}</button>`).join('')}</div>
       <div id="lvg" class="lvgrid"><div class="empty">${LL('Loading…', 'Se încarcă…')}</div></div>
@@ -129,13 +133,14 @@
         return `<div class="card lvc"><a href="${esc(img)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(img)}" alt=""></a><div class="lvb"><b>${esc(l.name)}</b><div class="muted">${esc(acName(l.aircraft))} · ⭐ ${LL('official', 'oficială')}</div></div></div>`;
       }).join('') || `<div class="muted">—</div>`;
     } catch (e) { /* */ }
+    if (SG_ADMIN) loadPending(() => gallery(sortArg));
     const box = document.getElementById('lvg');
     try {
       const list = await rpcErr('get_community_liveries', { p_aircraft: acF && acF !== 'all' ? acF : null, p_sort: sort === 'top' ? 'top' : 'new', p_limit: 120, p_voter: voterKey() });
       if (!list.length) { box.innerHTML = `<div class="card"><div class="empty">${LL('No community liveries yet – paint the first one!', 'Încă nicio livrea a comunității – pictează-o pe prima!')}</div></div>`; return; }
       box.innerHTML = list.map((x) => `<div class="card lvc">
         <a href="#/livery/${x.id}"><img loading="lazy" src="${PUB}${esc(x.thumb_path || x.path)}" alt=""></a>
-        <div class="lvb"><a href="#/livery/${x.id}"><b>${esc(x.name)}</b></a><div class="muted">${esc(acName(x.aircraft))} · ${LL('by', 'de')} ${esc(x.author)} · ${ago(x.created_at)}</div>
+        <div class="lvb"><a href="#/livery/${x.id}"><b>${esc(x.name)}</b></a><div class="muted">${esc(acName(x.aircraft, x.aircraft_name))} · ${LL('by', 'de')} ${esc(x.author)} · ${ago(x.created_at)}</div>
         <div class="lvr"><button class="lvl${x.liked ? ' on' : ''}" data-l="${x.id}" data-on="${x.liked ? 0 : 1}">❤ ${fmt(x.likes)}</button><span class="muted" title="${LL('times applied in GeoFS', 'de câte ori a fost aplicată în GeoFS')}">✈ ${fmt(x.uses)}</span>
         ${SG_ADMIN ? `<button class="lvd" data-d="${x.id}">🗑</button>` : ''}</div></div></div>`).join('');
       bindLikes(box, () => gallery(sortArg));
@@ -144,6 +149,21 @@
         try { await rpcErr('admin_delete_livery', { p_password: SG_ADMIN, p_id: b.dataset.d }); gallery(sortArg); } catch (e) { alert(e.message); }
       });
     } catch (e) { box.innerHTML = `<div class="empty">⚠ ${esc(e.message)}</div>`; }
+  }
+  async function loadPending(after) {
+    const box = document.getElementById('lvpend'); if (!box) return;
+    try {
+      const list = await rpcErr('admin_pending_liveries', { p_password: SG_ADMIN });
+      if (!list.length) { box.innerHTML = `<p class="muted">🛡️ ${LL('No liveries waiting for approval.', 'Nicio livrea nu așteaptă aprobarea.')}</p>`; return; }
+      box.innerHTML = `<h3>🛡️ ${LL('Waiting for approval', 'Așteaptă aprobarea')} (${list.length})</h3><div class="lvgrid">${list.map((x) => `<div class="card lvc">
+        <a href="${PUB}${esc(x.path)}" target="_blank" rel="noopener"><img loading="lazy" src="${PUB}${esc(x.thumb_path || x.path)}" alt=""></a>
+        <div class="lvb"><b>${esc(x.name)}</b><div class="muted">${esc(acName(x.aircraft, x.aircraft_name))} · ${esc(x.author)} · ${ago(x.created_at)}</div>
+        <div class="muted">${Object.values(x.textures || {}).map((pth, i) => `<a href="${PUB}${esc(pth)}" target="_blank" rel="noopener">${LL('texture', 'textura')} ${i + 1}</a>`).join(' · ')}</div>
+        <div class="lvr"><button class="btn" data-ok="${x.id}">✔ ${LL('Approve', 'Aprobă')}</button><button class="lvd" data-no="${x.id}">✖ ${LL('Reject', 'Respinge')}</button></div></div></div>`).join('')}</div>`;
+      box.querySelectorAll('[data-ok],[data-no]').forEach((b) => b.onclick = async () => {
+        try { await rpcErr('admin_review_livery', { p_id: b.dataset.ok || b.dataset.no, p_approve: !!b.dataset.ok, p_password: SG_ADMIN }); after(); } catch (e) { alert(e.message); }
+      });
+    } catch (e) { box.innerHTML = `<p class="muted">⚠ ${esc(e.message)}</p>`; }
   }
   function bindLikes(root, after) {
     root.querySelectorAll('[data-l]').forEach((b) => b.onclick = async () => {
@@ -159,12 +179,12 @@
       const x = await rpcErr('get_community_livery', { p_id: id });
       if (!x) { app.innerHTML = `<div class="empty">${LL('Livery not found.', 'Livreaua nu există.')}</div>`; return; }
       app.innerHTML = `<section><p><a href="#/liveries">← ${LL('Liveries', 'Livrele')}</a></p>
-        <h2>🎨 ${esc(x.name)}</h2><p class="muted">${esc(acName(x.aircraft))} · ${LL('by', 'de')} ${esc(x.author)} · ${ago(x.created_at)} · ✈ ${fmt(x.uses)} ${LL('uses', 'utilizări')}</p>
+        <h2>🎨 ${esc(x.name)}</h2><p class="muted">${esc(acName(x.aircraft, x.aircraft_name))} · ${LL('by', 'de')} ${esc(x.author)} · ${ago(x.created_at)} · ✈ ${fmt(x.uses)} ${LL('uses', 'utilizări')}</p>
         <div class="grid2"><div><img src="${PUB}${esc(x.path)}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--line);background:#000"></div>
         <div><div class="card" style="padding:14px 16px">
           <b>${LL('Use it in GeoFS', 'Folosește-o în GeoFS')}</b>
           <ol style="margin:8px 0 0;padding-left:20px;line-height:1.7">
-            <li>${LL(`Pick the <b>${esc(acName(x.aircraft))}</b> in GeoFS.`, `Alege <b>${esc(acName(x.aircraft))}</b> în GeoFS.`)}</li>
+            <li>${LL(`Pick the <b>${esc(acName(x.aircraft, x.aircraft_name))}</b> in GeoFS.`, `Alege <b>${esc(acName(x.aircraft, x.aircraft_name))}</b> în GeoFS.`)}</li>
             <li>${LL('Copilot → <b>Aircraft</b> tab → <b>🎨 Livery</b>.', 'Copilot → tab-ul <b>Avion</b> → <b>🎨 Livrea</b>.')}</li>
             <li>${LL(`Press <b>Apply</b> next to “${esc(x.name)}”.`, `Apasă <b>Aplică</b> lângă „${esc(x.name)}”.`)}</li></ol>
           <p style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 0">

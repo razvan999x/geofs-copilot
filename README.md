@@ -107,7 +107,7 @@ Open the **Airline** tab. You need the Commercial Pilot rank and $25,000, and yo
 
 Repaint your aircraft. In GeoFS open Copilot → **Aircraft** tab → **🎨 Livery** and press **Apply** next to any livery for the aircraft you fly. Only you see your livery.
 
-To make your own, use the **livery editor** on the website (Community → Liveries). You choose colours for each part of the aircraft, write your own titles and watch the result live. You can save the design, download the JPG, or publish it for every pilot. Advanced painters can also download the template from the plugin, paint it in any image editor and upload it back.
+To make your own, open **Livery Studio** from the same place. It is a full editor that runs inside GeoFS and repaints the aircraft while you work, on every aircraft. You can colour any part with the magic wand, paint with a brush, add shapes and cheatlines, write texts in 12 fonts (gold, silver, chrome, gradients) and place your own images and logos. Save your projects, export the JPG, or publish the livery for every pilot. Liveries with uploaded images appear after an admin approves them. There is also a quick colour-and-text editor on the website (Community → Liveries).
 
 ## Career, school, logbook and online leaderboard
 

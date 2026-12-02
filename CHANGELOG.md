@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.0
+- **Livery Studio** – a full livery editor inside GeoFS (Copilot → Aircraft tab → 🎨 Livery → Livery Studio). Works on every aircraft, on all of its textures, and repaints the aircraft live while you work:
+  - layers you can show, hide, lock, reorder, fade and blend;
+  - magic wand to select any part of the aircraft by its original colour, then fill it with a colour, gradient, gold, silver or chrome (the “fill gaps” button also takes in old logos and texts while windows stay as they are);
+  - brush and eraser, optionally kept inside the selected area;
+  - shapes for cheatlines and graphics (rectangle, rounded, ellipse, triangle, slanted stripe, chevron, star);
+  - texts in 12 fonts with gradients, metallic finishes, outline, shadow, spacing and italic;
+  - your own images and logos (PNG, JPG, SVG), or a whole texture painted in another program;
+  - move, resize and rotate with handles, flip, and “mirror copy” for the other side of the aircraft;
+  - undo/redo, projects saved in your browser, JPG export and the original template.
+- Publish a livery for everyone straight from the studio, with a picture of your aircraft for the gallery. Liveries with uploaded images appear after an admin approves them; the others appear right away.
+- “Remix” any community livery made in the studio, see your published liveries with their status, likes and uses, and delete them.
+- Admin: new “Liveries to review” list (also on the website gallery in admin mode).
+
 ## 2.2.0
 - New **livery editor** on the website (Community → Liveries): pick colours for each part of the aircraft (fuselage, belly, tail, winglets, pinstripe), write your own titles (solid, gradient, gold or silver metallic, 4 fonts) and watch the texture update live. Texts are placed and oriented automatically so they read correctly on both sides. Airbus A350 and Boeing 737-700 to start with.
 - Save your designs in the browser, download the full-size JPG, or publish them for everyone with one click.

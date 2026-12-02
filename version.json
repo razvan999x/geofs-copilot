@@ -1,14 +1,14 @@
 {
-  "version": "2.2.0",
+  "version": "2.3.0",
   "date": "2026-11-29",
   "notes_en": [
-    "New livery editor on the website: colour every part of your aircraft, add your own titles and share it with everyone",
-    "All community liveries appear in Copilot → Aircraft tab → 🎨 Livery, ready to apply with one click",
-    "Daily challenge landings now count at mountain airports, and airlines stay in sync across computers"
+    "New Livery Studio in the game: paint any aircraft live – colours, magic-wand areas, brush, shapes, texts in 12 fonts and your own images",
+    "Publish your livery for everyone in one click, or remix a livery made by another pilot",
+    "Open it from Copilot → Aircraft tab → 🎨 Livery → Livery Studio"
   ],
   "notes_ro": [
-    "Editor nou de livrele pe site: colorezi fiecare parte a avionului, adaugi textele tale și le împarți cu toți",
-    "Toate livrelele comunității apar în Copilot → tab-ul Avion → 🎨 Livrea, gata de aplicat dintr-un clic",
-    "Aterizările din provocarea zilei contează acum și pe aeroporturile montane, iar compania rămâne sincronizată pe toate calculatoarele"
+    "Livery Studio nou în joc: pictezi orice avion pe loc – culori, zone cu bagheta, pensulă, forme, texte în 12 fonturi și imaginile tale",
+    "Publici livreaua pentru toți dintr-un clic sau modifici o livrea făcută de alt pilot",
+    "Îl deschizi din Copilot → tab-ul Avion → 🎨 Livrea → Livery Studio"
   ]
 }

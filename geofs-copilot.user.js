@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.2.0
+// @version      2.3.0
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.2.0';
+  const VERSION = '2.3.0';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -4515,7 +4515,7 @@ function gcrMain() {
       msg,
       el('div', { class: 'gcr-row' }, el('span', { class: 'gcr-muted' }, L('+ bani (opțional):', '+ money (optional):')), gift, el('button', { class: 'gcr-btn sm ok', onclick: send }, '📢 ' + L('Trimite', 'Send'))),
       el('b', { style: 'display:block;margin-top:10px' }, L('Mesaje trimise', 'Sent messages')), sentBox,
-      adminEventsSection(), adminDiscordSection(),
+      adminEventsSection(), adminLiveriesSection(), adminDiscordSection(),
       el('b', { style: 'display:block;margin-top:12px' }, '🔑 ' + L('Parola de administrator', 'Administrator password')),
       el('div', { class: 'gcr-muted' }, L('Cu parola te poți autentifica ca admin pe orice calculator sau browser: Setări → „Autentificare administrator” (jos). Minim 10 caractere.', 'With the password you can log in as admin on any computer or browser: Settings → “Administrator login” (at the bottom). At least 10 characters.')),
       el('div', { class: 'gcr-row' }, pw1, pw2, el('button', { class: 'gcr-btn sm ok', onclick: setPw }, L('Salvează', 'Save'))),
@@ -5239,7 +5239,10 @@ function gcrMain() {
     try {
       const pub = ONLINE.url + '/storage/v1/object/public/liveries/';
       const list = await rpc('get_community_liveries', { p_aircraft: null, p_sort: 'new', p_limit: 200 });
-      if (Array.isArray(list)) LIV.index.liveries = (LIV.index.liveries || []).concat(list.map((x) => ({ id: x.id, aircraft: String(x.aircraft), name: x.name, author: x.author, likes: x.likes, textures: { texture_: pub + x.path } })));
+      if (Array.isArray(list)) LIV.index.liveries = (LIV.index.liveries || []).concat(list.map((x) => {
+        const tx = {}; Object.entries(x.textures || { texture_: x.path }).forEach(([fn, pth]) => { tx[fn] = pub + pth; });
+        return { id: x.id, aircraft: String(x.aircraft), name: x.name, author: x.author, likes: x.likes, textures: tx, project: x.has_project ? pub + String(x.path).replace(/[^/]+$/, 'project.json') : null };
+      }));
     } catch (e) { /* */ }
     LIV.t = Date.now(); return LIV.index;
   }
@@ -5255,6 +5258,124 @@ function gcrMain() {
     ui.toast(L(`🎨 Livreaua „${lv.name}” a fost aplicată.`, `🎨 Livery “${lv.name}” applied.`), 6000);
     ui.renderLivery && ui.renderLivery();
   }
+
+  /* ---------------- Livery Studio (editor în joc, încărcat la cerere) ---------------- */
+  const STUDIO_URL = 'https://cdn.jsdelivr.net/gh/razvan999x/geofs-copilot@main/studio.js';
+  let STUDIO_LOADING = null;
+  function loadStudio() {
+    if (window.GCStudio) return Promise.resolve(window.GCStudio);
+    if (STUDIO_LOADING) return STUDIO_LOADING;
+    STUDIO_LOADING = new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.charset = 'utf-8'; sc.src = STUDIO_URL + '?v=' + VERSION;
+      sc.onload = () => (window.GCStudio ? res(window.GCStudio) : rej(new Error('studio')));
+      sc.onerror = () => { STUDIO_LOADING = null; rej(new Error(L('Nu am putut încărca studioul. Verifică internetul.', 'Could not load the studio. Check your connection.'))); };
+      document.head.append(sc);
+    });
+    return STUDIO_LOADING;
+  }
+  const STUDIO_SUSPENDED = new Set();
+  /** Textura originală (fără livreaua noastră), pentru studio. */
+  async function originalTemplate(t) {
+    const ac = sim.ac();
+    if (ac && ac.aircraftRecord && ac.aircraftRecord.fullPath) {
+      const urls = []; if (ac.liveryId) urls.push(ac.aircraftRecord.fullPath + t.filename + ac.liveryId + '.jpg');
+      urls.push(ac.aircraftRecord.fullPath + t.filename + '.jpg', ac.aircraftRecord.fullPath + t.filename + '.png');
+      for (const u of urls) { try { const r = await fetch(u); if (r.ok && /image/.test(r.headers.get('content-type') || '')) return await r.blob(); } catch (e) { /* */ } }
+    }
+    // din placa video: întâi punem la loc vopseaua originală, dacă avionul poartă una de-a noastră
+    if (LIV.cur && !STUDIO_SUSPENDED.has(acKey())) {
+      STUDIO_SUSPENDED.add(acKey()); LIV.cur = null;
+      try { ac.loadLivery(ac.liveryId != null ? ac.liveryId : 0); } catch (e) { /* */ }
+      await new Promise((r) => setTimeout(r, 3500));
+    }
+    return liveryTemplate(t);
+  }
+  function studioCtx() {
+    const nm = () => (geofs.aircraftList && geofs.aircraftList[acKey()] && geofs.aircraftList[acKey()].name) || acName();
+    return {
+      L, acKey, acName: nm, slots: liverySlots, template: originalTemplate,
+      apply: (imgs) => { LIV.cur = { id: acKey(), images: imgs }; applyLiveryImages(imgs); },
+      restore: async () => {
+        STUDIO_SUSPENDED.delete(acKey()); LIV.cur = null;
+        const imgs = await currentLiveryImages();
+        if (imgs) applyLiveryImages(imgs); else { try { const ac = sim.ac(); ac.loadLivery(ac.liveryId != null ? ac.liveryId : 0); } catch (e) { /* */ } }
+      },
+      saveMine: async (imgs, name) => {
+        const id = acKey(); STUDIO_SUSPENDED.delete(id);
+        await idbSet('livery:' + id, { images: imgs, t: Date.now() });
+        LIV.sel[id] = { type: 'mine', name: name || L('Livreaua mea', 'My livery') }; store.set('geofsCopilotRO.livery', LIV.sel); LIV.cur = { id, images: imgs };
+        applyLiveryImages(imgs); if (ui.renderLivery) ui.renderLivery();
+      },
+      idbGet, idbSet, toast: (m, t) => ui.toast(m, t || 5000),
+      key: () => CAREER.key, callsign: () => myCallsign(),
+      uploadUrl: ONLINE.url + '/functions/v1/livery-upload',
+      screenshot: studioScreenshot,
+      refreshCommunity: () => { LIV.t = 0; if (ui.renderLivery) ui.renderLivery(); },
+    };
+  }
+  /** Poză cu avionul din joc (pentru galerie). */
+  function studioScreenshot() {
+    return new Promise((res, rej) => {
+      try {
+        const sc = geofs.api.viewer.scene; let done = false;
+        const fn = () => {
+          if (done) return; done = true; sc.postRender.removeEventListener(fn);
+          try {
+            const src = sc.canvas, k = Math.min(1, 960 / src.width), c = document.createElement('canvas');
+            c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+            c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+            c.toBlob((b) => (b ? res(b) : rej(new Error('shot'))), 'image/jpeg', 0.85);
+          } catch (e) { rej(e); }
+        };
+        sc.postRender.addEventListener(fn); if (sc.requestRender) sc.requestRender();
+        setTimeout(() => { if (!done) { done = true; sc.postRender.removeEventListener(fn); rej(new Error('timeout')); } }, 3000);
+      } catch (e) { rej(e); }
+    });
+  }
+  async function openStudio(opts) {
+    if (!liverySlots().length) { ui.toast(L('Acest avion nu are texturi care se pot picta.', 'This aircraft has no paintable textures.')); return; }
+    ui.toast(L('🎨 Se deschide studioul…', '🎨 Opening the studio…'), 2500);
+    try { const S = await loadStudio(); await S.open(studioCtx(), opts); } catch (e) { ui.toast('⚠ ' + e.message, 8000); }
+  }
+  async function remixLivery(lv) {
+    if (!lv.project) { openStudio(); return; }
+    try { const r = await fetch(lv.project); if (!r.ok) throw new Error('HTTP ' + r.status); openStudio({ project: await r.text(), remix: true }); }
+    catch (e) { ui.toast('⚠ ' + e.message); }
+  }
+  async function myLiveriesBox(box) {
+    if (!settings.onlineSync || !CAREER.key) return;
+    let list = []; try { list = await rpc('my_liveries', { p_key: CAREER.key }); } catch (e) { return; }
+    if (!Array.isArray(list) || !list.length) return;
+    const pub = ONLINE.url + '/storage/v1/object/public/liveries/';
+    const st = { approved: ['🟢', L('publicată', 'published')], pending: ['🟡', L('așteaptă aprobarea', 'waiting for approval')], rejected: ['🔴', L('respinsă', 'rejected')] };
+    const acn = (id) => (geofs.aircraftList && geofs.aircraftList[id] && geofs.aircraftList[id].name) || id;
+    const lst = el('div', { class: 'gcr-list', style: 'max-height:160px' });
+    list.forEach((x) => { const s2 = st[x.status] || st.approved; lst.append(el('div', { class: 'gcr-item' },
+      x.thumb_path ? el('img', { src: pub + x.thumb_path, style: 'width:54px;height:32px;object-fit:cover;border-radius:4px' }) : null,
+      el('span', { style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, el('b', {}, x.name), el('span', { class: 'gcr-muted' }, ` · ${acn(x.aircraft)} · ${s2[0]} ${s2[1]} · ❤ ${x.likes || 0} · ✈ ${x.uses || 0}`)),
+      el('button', { class: 'gcr-btn sm', title: L('Șterge', 'Delete'), onclick: async () => { if (!confirm(L('Ștergi livreaua publicată?', 'Delete this published livery?'))) return; try { await rpc('delete_my_livery', { p_key: CAREER.key, p_id: x.id }); LIV.t = 0; ui.renderLivery(); } catch (e) { ui.toast(e.message); } } }, '🗑'))); });
+    box.append(el('div', { class: 'gcr-muted', style: 'margin-top:8px' }, L('Livrelele mele publicate:', 'My published liveries:')), lst);
+  }
+  function adminLiveriesSection() {
+    const box = el('div', { class: 'gcr-fuel', style: 'margin-top:10px' });
+    const pub = ONLINE.url + '/storage/v1/object/public/liveries/';
+    const acn = (id) => (geofs.aircraftList && geofs.aircraftList[id] && geofs.aircraftList[id].name) || id;
+    const load = async () => {
+      box.innerHTML = '';
+      box.append(el('b', {}, '🎨 ' + L('Livrele de aprobat', 'Liveries to review')));
+      let list = []; try { list = await rpc('admin_pending_liveries', { p_key: CAREER.key }); } catch (e) { box.append(el('div', { class: 'gcr-muted' }, e.message)); return; }
+      if (!Array.isArray(list) || !list.length) { box.append(el('div', { class: 'gcr-muted' }, L('Nimic de aprobat acum.', 'Nothing to review right now.'))); return; }
+      list.forEach((x) => box.append(el('div', { class: 'gcr-item', style: 'align-items:flex-start' },
+        el('a', { href: pub + (x.path || ''), target: '_blank', rel: 'noopener' }, el('img', { src: pub + (x.thumb_path || x.path), style: 'width:120px;height:70px;object-fit:cover;border-radius:6px' })),
+        el('span', { style: 'flex:1;min-width:0' }, el('b', {}, x.name), el('div', { class: 'gcr-muted' }, `${x.author} · ${acn(x.aircraft)}`),
+          el('div', { class: 'gcr-muted' }, Object.values(x.textures || {}).map((pth, i) => el('a', { href: pub + pth, target: '_blank', rel: 'noopener', class: 'gcr-link', style: 'margin-right:6px' }, L('textura ', 'texture ') + (i + 1))))),
+        el('button', { class: 'gcr-btn sm ok', title: L('Aprobă', 'Approve'), onclick: async () => { try { await rpc('admin_review_livery', { p_id: x.id, p_approve: true, p_key: CAREER.key }); load(); } catch (e) { ui.toast(e.message); } } }, '✔'),
+        el('button', { class: 'gcr-btn sm', title: L('Respinge', 'Reject'), onclick: async () => { try { await rpc('admin_review_livery', { p_id: x.id, p_approve: false, p_key: CAREER.key }); load(); } catch (e) { ui.toast(e.message); } } }, '✖'))));
+    };
+    load();
+    return box;
+  }
+
   function liveryBox() {
     const box = el('div', { class: 'gcr-fuel', style: 'margin-top:10px' });
     ui.renderLivery = async () => {
@@ -5267,15 +5388,17 @@ function gcrMain() {
       box.append(el('div', { class: 'gcr-row', style: 'justify-content:space-between' }, el('b', {}, '🎨 ' + L('Livrea', 'Livery')), el('span', { class: 'gcr-muted' }, `${name} · id ${id}`)),
         el('div', {}, L('Acum: ', 'Now: '), el('b', {}, sel ? sel.name : L('originală GeoFS', 'GeoFS original')), sel ? el('a', { href: '#', class: 'gcr-link', style: 'margin-left:8px', onclick: (e) => { e.preventDefault(); restoreLivery(); } }, L('restaurează originalul', 'restore the original')) : null));
       const site = ONLINE.site.replace(/\/?$/, '/');
+      if (slots.length) box.append(el('button', { class: 'gcr-btn pri', style: 'width:100%;margin:8px 0 2px;padding:9px', onclick: () => openStudio() }, '🎨 ' + L('Livery Studio – pictează orice, oriunde pe avion', 'Livery Studio – paint anything, anywhere on the aircraft')));
       if (comm.length) {
         box.append(el('div', { class: 'gcr-muted', style: 'margin-top:6px' }, L('Livrele pentru acest avion (⭐ oficiale, restul făcute de piloți):', 'Liveries for this aircraft (⭐ official, the rest made by pilots):')));
         const lst = el('div', { class: 'gcr-list', style: 'max-height:220px' });
-        comm.forEach((lv) => lst.append(el('div', { class: 'gcr-item' }, el('span', { style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, lv.official ? '⭐ ' : '', el('b', {}, lv.name), lv.author ? el('span', { class: 'gcr-muted' }, ' · ' + lv.author) : null, lv.likes ? el('span', { class: 'gcr-muted' }, ' · ❤ ' + lv.likes) : null), el('button', { class: 'gcr-btn sm ok', onclick: () => applyCommunity(lv) }, L('Aplică', 'Apply')))));
+        comm.forEach((lv) => lst.append(el('div', { class: 'gcr-item' }, el('span', { style: 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis' }, lv.official ? '⭐ ' : '', el('b', {}, lv.name), lv.author ? el('span', { class: 'gcr-muted' }, ' · ' + lv.author) : null, lv.likes ? el('span', { class: 'gcr-muted' }, ' · ❤ ' + lv.likes) : null), lv.project ? el('button', { class: 'gcr-btn sm', title: L('Deschide în studio ca s-o modifici', 'Open in the studio to change it'), onclick: () => remixLivery(lv) }, '🖌️') : null, el('button', { class: 'gcr-btn sm ok', onclick: () => applyCommunity(lv) }, L('Aplică', 'Apply')))));
         box.append(lst);
       }
-      box.append(el('div', { style: 'margin-top:6px' }, el('a', { href: site + '#/livery-editor', target: '_blank', rel: 'noopener', class: 'gcr-link' }, '🖌️ ' + L('Fă-ți livreaua în editorul de pe site și împarte-o cu toți →', 'Paint your own in the website editor and share it with everyone →'))));
+      box.append(el('div', { style: 'margin-top:6px' }, el('a', { href: site + '#/liveries', target: '_blank', rel: 'noopener', class: 'gcr-link' }, '🌍 ' + L('Galeria de livrele pe site →', 'Livery gallery on the website →'))));
+      await myLiveriesBox(box);
       if (!slots.length) { box.append(el('div', { class: 'gcr-muted' }, L('Acest avion nu are texturi care se pot schimba.', 'This aircraft has no textures that can be changed.'))); return; }
-      box.append(el('div', { class: 'gcr-muted', style: 'margin-top:6px' }, L('Livreaua ta: descarcă șablonul, pictează peste el într-un program de desen (aceeași mărime), apoi încarcă imaginea. Doar tu o vezi.', 'Your own livery: download the template, paint over it in any drawing app (same size), then upload the image. Only you see it.')));
+      box.append(el('div', { class: 'gcr-muted', style: 'margin-top:6px' }, L('Pentru pictori avansați: descarcă șablonul, pictează-l în alt program (aceeași mărime) și încarcă-l înapoi. Doar tu îl vezi.', 'For advanced painters: download the template, paint it in another program (same size) and upload it back. Only you see it.')));
       slots.forEach((t) => {
         const f = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', style: 'display:none' });
         f.addEventListener('change', () => uploadMine(t, f.files[0]));
