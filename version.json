@@ -1,14 +1,14 @@
 {
-  "version": "2.3.0",
+  "version": "2.3.1",
   "date": "2026-11-29",
   "notes_en": [
-    "New Livery Studio in the game: paint any aircraft live – colours, magic-wand areas, brush, shapes, texts in 12 fonts and your own images",
-    "Publish your livery for everyone in one click, or remix a livery made by another pilot",
-    "Open it from Copilot → Aircraft tab → 🎨 Livery → Livery Studio"
+    "Livery Studio fix: your projects open again with all their layers, so you can keep editing them",
+    "Open a saved project from the studio start screen (“Your projects for this aircraft”)",
+    "New Livery Studio in the game: paint any aircraft live – colours, magic-wand areas, brush, shapes, texts in 12 fonts and your own images"
   ],
   "notes_ro": [
-    "Livery Studio nou în joc: pictezi orice avion pe loc – culori, zone cu bagheta, pensulă, forme, texte în 12 fonturi și imaginile tale",
-    "Publici livreaua pentru toți dintr-un clic sau modifici o livrea făcută de alt pilot",
-    "Îl deschizi din Copilot → tab-ul Avion → 🎨 Livrea → Livery Studio"
+    "Reparație la Livery Studio: proiectele se redeschid cu toate straturile și le poți modifica în continuare",
+    "Deschide un proiect salvat din ecranul de început al studioului („Proiectele tale pentru acest avion”)",
+    "Livery Studio nou în joc: pictezi orice avion pe loc – culori, zone cu bagheta, pensulă, forme, texte în 12 fonturi și imaginile tale"
   ]
 }

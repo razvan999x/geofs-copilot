@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1
+- Livery Studio: fixed reopening the studio on an aircraft that already wears your livery. The studio read your livery as the “original”, so the old design was baked in and could not be edited. The original paint is now saved the first time it is seen and always used as the base, and your saved liveries no longer overwrite the live preview while you edit.
+- “Restore the original” now works on every aircraft without reloading it.
+
 ## 2.3.0
 - **Livery Studio** – a full livery editor inside GeoFS (Copilot → Aircraft tab → 🎨 Livery → Livery Studio). Works on every aircraft, on all of its textures, and repaints the aircraft live while you work:
   - layers you can show, hide, lock, reorder, fade and blend;
