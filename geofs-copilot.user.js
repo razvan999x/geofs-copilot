@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.1
+// @version      2.3.2
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.1';
+  const VERSION = '2.3.2';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -5187,18 +5187,20 @@ function gcrMain() {
     if (LIV.applying) return; LIV.applying = true;
     try { const imgs = await currentLiveryImages(); if (imgs) applyLiveryImages(imgs, true); } finally { LIV.applying = false; }
   }
-  function restoreLivery() {
+  /** Pune la loc vopseaua GeoFS. La sol reîncărcăm avionul (sigur vine de pe server); în zbor folosim originalul salvat. */
+  async function restoreLivery(quiet) {
     const ac = sim.ac(), id = acKey(); if (!ac || !id) return;
-    delete LIV.sel[id]; store.set('geofsCopilotRO.livery', LIV.sel); LIV.cur = null;
+    delete LIV.sel[id]; store.set('geofsCopilotRO.livery', LIV.sel); LIV.cur = null; LIV.override = null;
+    const done = () => { if (!quiet) ui.toast(L('Livreaua originală GeoFS a fost pusă la loc.', 'The original GeoFS livery is back.')); };
     try {
-      if (ac.liveryId) { ac.loadLivery(ac.liveryId); ui.toast(L('Livreaua originală a fost restaurată.', 'The original livery has been restored.')); }
-      else applyOriginals().then((ok) => {
-        if (ok) ui.toast(L('Livreaua originală a fost restaurată.', 'The original livery has been restored.'));
-        else if (sim.onGround()) { ac.change(id, null, true); ui.toast(L('Livreaua originală a fost restaurată.', 'The original livery has been restored.')); }
-        else ui.toast(L('Livreaua originală revine la următoarea încărcare a avionului (de ex. după aterizare).', 'The original livery comes back the next time the aircraft loads (e.g. after landing).'), 7000);
-      });
+      if (ac.liveryId) { ac.loadLivery(ac.liveryId); done(); }
+      else if (sim.onGround()) {
+        liverySlots().forEach((t) => { ORIG_CAPTURED.delete(id + ':' + t.filename); idbSet('tplo:' + id + ':' + t.filename, null); });
+        ac.change(id, null, true); done();
+      } else if (await applyOriginals()) done();
+      else ui.toast(L('Livreaua originală revine după aterizare – apasă din nou „restaurează originalul” la sol.', 'The original livery comes back after landing – press “restore the original” again on the ground.'), 8000);
     } catch (e) { /* */ }
-    ui.renderLivery && ui.renderLivery();
+    if (ui.renderLivery) ui.renderLivery();
   }
   // după ce GeoFS își încarcă propria livrea sau schimbă modelul (exterior/cabină), o punem din nou pe a noastră
   try {
@@ -5334,6 +5336,7 @@ function gcrMain() {
         if (imgs) applyLiveryImages(imgs);
         else if (!(await applyOriginals())) { try { const ac = sim.ac(); if (ac.liveryId != null) ac.loadLivery(ac.liveryId); } catch (e) { /* */ } }
       },
+      resetOriginal: () => restoreLivery(),
       saveMine: async (imgs, name) => {
         const id = acKey(); LIV.override = null;
         await idbSet('livery:' + id, { images: imgs, t: Date.now() });
@@ -5420,7 +5423,7 @@ function gcrMain() {
       const comm = (idx.liveries || []).filter((l) => String(l.aircraft) === String(id));
       box.innerHTML = '';
       box.append(el('div', { class: 'gcr-row', style: 'justify-content:space-between' }, el('b', {}, '🎨 ' + L('Livrea', 'Livery')), el('span', { class: 'gcr-muted' }, `${name} · id ${id}`)),
-        el('div', {}, L('Acum: ', 'Now: '), el('b', {}, sel ? sel.name : L('originală GeoFS', 'GeoFS original')), sel ? el('a', { href: '#', class: 'gcr-link', style: 'margin-left:8px', onclick: (e) => { e.preventDefault(); restoreLivery(); } }, L('restaurează originalul', 'restore the original')) : null));
+        el('div', {}, L('Acum: ', 'Now: '), el('b', {}, sel ? sel.name : L('originală GeoFS', 'GeoFS original')), el('a', { href: '#', class: 'gcr-link', style: 'margin-left:8px', title: L('Scoate orice livrea și pune la loc vopseaua GeoFS (la sol avionul se reîncarcă de pe server)', 'Remove any livery and put the GeoFS paint back (on the ground the aircraft reloads from the server)'), onclick: (e) => { e.preventDefault(); restoreLivery(); } }, '↺ ' + L('pune originalul GeoFS', 'restore the GeoFS original'))));
       const site = ONLINE.site.replace(/\/?$/, '/');
       if (slots.length) box.append(el('button', { class: 'gcr-btn pri', style: 'width:100%;margin:8px 0 2px;padding:9px', onclick: () => openStudio() }, '🎨 ' + L('Livery Studio – pictează orice, oriunde pe avion', 'Livery Studio – paint anything, anywhere on the aircraft')));
       if (comm.length) {

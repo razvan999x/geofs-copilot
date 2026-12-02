@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.2
+- “↺ Restore the GeoFS original” is always available in the Livery section and in the studio. On the ground it reloads the aircraft from the GeoFS server, so the original paint is guaranteed to come back.
+- Livery Studio: “Use on my aircraft” with an empty project now puts the original GeoFS paint back instead of refusing.
+
 ## 2.3.1
 - Livery Studio: fixed reopening the studio on an aircraft that already wears your livery. The studio read your livery as the “original”, so the old design was baked in and could not be edited. The original paint is now saved the first time it is seen and always used as the base, and your saved liveries no longer overwrite the live preview while you edit.
 - “Restore the original” now works on every aircraft without reloading it.

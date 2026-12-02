@@ -634,6 +634,7 @@
       h('button', { title: L('Ascunde panoul ca să vezi avionul', 'Hide the panel to see the aircraft'), onclick: () => setCollapsed(true) }, '👁 ' + L('Vezi avionul', 'View aircraft')),
       h('button', { title: L('Mută panoul în partea cealaltă', 'Move the panel to the other side'), onclick: () => { ST.dock = ST.dock === 'left' ? 'right' : 'left'; UI.root.classList.toggle('right', ST.dock === 'right'); } }, '⇄'),
       h('button', { onclick: () => saveProject() }, '💾 ' + L('Salvează', 'Save')),
+      h('button', { title: L('Scoate orice livrea și pune la loc vopseaua originală GeoFS pe avion', 'Remove any livery and put the original GeoFS paint back on the aircraft'), onclick: () => { if (!confirm(L('Pui la loc vopseaua originală GeoFS pe avion? Proiectul rămâne salvat.', 'Put the original GeoFS paint back on the aircraft? Your project stays saved.'))) return; saveProject(true).then(() => { close(true); if (X.resetOriginal) X.resetOriginal(); }); } }, '↺ ' + L('Original GeoFS', 'GeoFS original')),
       h('button', { class: 'ok', onclick: useInGame }, '✔ ' + L('Folosește pe avion', 'Use on my aircraft')),
       h('button', { onclick: () => close() }, '✕'));
     const tools = [['move', '🖐', L('Mută / redimensionează / rotește (V)', 'Move / resize / rotate (V)')], ['wand', '🪄', L('Baghetă: selectează o zonă după culoare (W). Shift = adaugă, Alt = scade', 'Magic wand: select an area by colour (W). Shift = add, Alt = subtract')],
@@ -770,7 +771,10 @@
   async function useInGame() {
     const imgs = {};
     for (const fn of Object.keys(D.slots)) { const s = D.slots[fn]; if (!s.layers.length && s.base !== 'primer') continue; const c = newCanvas(1, 1); compose(fn, c, 1); imgs[fn] = c.toDataURL('image/jpeg', 0.9); }
-    if (!Object.keys(imgs).length) { X.toast(L('Livreaua e goală.', 'The livery is empty.')); return; }
+    if (!Object.keys(imgs).length) {
+      if (!confirm(L('Proiectul nu are straturi. Pun la loc pe avion vopseaua originală GeoFS?', 'The project has no layers. Put the original GeoFS paint back on the aircraft?'))) return;
+      await saveProject(true); close(true); if (X.resetOriginal) X.resetOriginal(); return;
+    }
     await saveProject(true);
     await X.saveMine(imgs, D.name);
     X.toast(L('✔ Livreaua e pe avionul tău și rămâne salvată (o vezi doar tu).', '✔ The livery is on your aircraft and stays saved (only you see it).'), 7000);
