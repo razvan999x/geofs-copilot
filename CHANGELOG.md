@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.3.3
+- Fixed: at the end of a mission the aircraft could start spinning and be thrown far away (reported on Facebook). The weight & balance feature changed the aircraft mass inside the GeoFS physics engine; when the payload was unloaded, that change could break the physics. The plugin no longer touches the physics: the mission payload weight is only shown.
+
 ## 2.3.2
 - “↺ Restore the GeoFS original” is always available in the Livery section and in the studio. On the ground it reloads the aircraft from the GeoFS server, so the original paint is guaranteed to come back.
 - Livery Studio: “Use on my aircraft” with an empty project now puts the original GeoFS paint back instead of refusing.

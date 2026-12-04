@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.2
+// @version      2.3.3
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.2';
+  const VERSION = '2.3.3';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -4766,7 +4766,7 @@ function gcrMain() {
       el('div', { class: 'gcr-row' }, el('span', {}, L('Anunțuri vocale pe GeoFS 4:', 'Voice callouts on GeoFS 4:')), sel),
       el('div', { class: 'gcr-muted', style: 'font-size:11px' }, onV4() ? L(`Rulezi GeoFS ${geofs.version}: GPWS-ul și copilotul jocului sunt active, așa că pluginul nu le repetă vocal.`, `You are running GeoFS ${geofs.version}: the game's own GPWS and co-pilot are active, so the plugin does not repeat them out loud.`)
         : L('Se aplică doar pe GeoFS 4 (beta), care are propriul GPWS.', 'Only applies on GeoFS 4 (beta), which has its own GPWS.')),
-      el('label', { style: 'display:block;margin-top:6px' }, wb, ' ', L('Încărcătura misiunilor schimbă greutatea avionului', 'Mission payload changes the aircraft weight')));
+      el('label', { style: 'display:block;margin-top:6px' }, wb, ' ', L('Arată greutatea încărcăturii misiunii', 'Show the mission payload weight')));
     return box;
   }
 
@@ -4776,21 +4776,18 @@ function gcrMain() {
     if (!MISSION || !(MISSION.state === 'ready' || MISSION.state === 'flying')) return 0;
     return MISSION.isPax ? (MISSION.load || 0) * 90 : (MISSION.load || 0);
   }
-  /** Adaugă masa pasagerilor/mărfii la corpul rigid al avionului (max. +25% din masa de bază). */
-  function wbTick(force) {
+  /** Greutatea încărcăturii se afișează, dar NU mai modificăm fizica avionului: schimbarea masei corpului rigid
+   *  (setMassProps) putea strica motorul fizic GeoFS la sfârșitul misiunii (avionul se rotea și „zbura” departe). */
+  function wbTick() {
     try {
-      const ac = sim.ac(), rb = ac && ac.rigidBody, def = ac && ac.definition;
-      if (!rb || typeof rb.setMassProps !== 'function' || !def || !def.mass) return;
+      const ac = sim.ac(), def = ac && ac.definition;
+      if (!def || !def.mass) return;
       if (WB.inst !== ac) { WB.inst = ac; WB.base = def.mass; WB.applied = 0; }
-      const want = settings.weightBalance === false ? 0 : Math.min(payloadKg(), WB.base * 0.25);
-      if (!force && Math.abs(want - WB.applied) < 1 && Math.abs((rb.mass || 0) - (WB.base + WB.applied)) < 1) return;
-      rb.setMassProps(WB.base + want, def.tensorFactor);
-      WB.applied = want;
-    } catch (e) { /* motor fizic diferit: ignorăm */ }
+    } catch (e) { /* */ }
   }
   function wbLine() {
-    const kg = payloadKg(); if (!kg || settings.weightBalance === false || !WB.base) return null;
-    return `⚖️ ${L('Încărcătură', 'Payload')} ${Math.round(kg).toLocaleString('en-US')} kg (+${Math.round((Math.min(kg, WB.base * 0.25) / WB.base) * 100)}% ${L('greutate', 'weight')})`;
+    const kg = payloadKg(); if (!kg || settings.weightBalance === false) return null;
+    return `⚖️ ${L('Încărcătură', 'Payload')} ${Math.round(kg).toLocaleString('en-US')} kg`;
   }
 
   /* ---------------- Evenimente: cine e la plecare, colegii pe hartă, motivul când nu se numără ---------------- */
