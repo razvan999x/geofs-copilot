@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.3.6
+- Approach guidance: the glide path could lead below the runway (reported by a player: “the glide path leads lower, but I can't go lower”). The runway height was measured only once, when the runway was chosen; if the airport was still far away, GeoFS had only coarse terrain loaded there, and the height could be too low. It is now measured again at 25, 12, 5 and 2 NM, and the path is corrected without resetting the route.
+
 ## 2.3.5
 - Missions now fit the aircraft (suggested by a player). Fighters, military trainers, warbirds and aerobatic aircraft get no passenger or cargo missions, only survey and search-and-rescue flights. Gliders, balloons and paragliders get no missions. Small aircraft have realistic capacities, for example Beechcraft Baron 55: 5 passengers / 450 kg, Cessna 172: 3 passengers / 180 kg, Piper Cub: 1 passenger / 60 kg. Airliners keep the estimate from their mass.
 - A mission cannot be accepted with an aircraft that cannot carry its load. If you change aircraft after boarding, the mission is cancelled at takeoff without a penalty.

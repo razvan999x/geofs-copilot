@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.5
+// @version      2.3.6
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.5';
+  const VERSION = '2.3.6';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -486,16 +486,34 @@ function gcrMain() {
     buildRoute();
     planCruise();
     drawApproach();
-    // Elevația exactă a pragului din terenul GeoFS (în același sistem cu altitudinea avionului)
+    AP.thrMarks = {};
+    queryThrElev(rwy);
+    ui.renderNav();
+  }
+  /** Elevația exactă a pragului din terenul GeoFS (în același sistem cu altitudinea avionului).
+   *  Când pista e departe, GeoFS poate avea încărcat doar terenul grosier (sau deloc), așa că
+   *  măsurătoarea se repetă la apropiere (25, 12 și 5 NM) – altfel panta poate duce sub pistă. */
+  function queryThrElev(rwy, inPlace) {
     try {
       geofs.api.getGuarantiedGroundAltitude([rwy.lat, rwy.lon, 0]).then((r) => {
         const h = r && r[0] && r[0].height;
-        if (typeof h === 'number' && !isNaN(h) && AP.rwy === rwy) {
+        if (typeof h === 'number' && !isNaN(h) && AP.rwy === rwy && (AP.thrElevM == null || Math.abs(h - AP.thrElevM) > 1.5)) {
+          if (inPlace && AP.thrElevM != null) { // în apropiere: nu reconstruim traseul (ar reseta punctul curent), doar mutăm altitudinile
+            const dz = h - AP.thrElevM; AP.thrElevM = h;
+            AP.legs.forEach((l) => { if (typeof l.alt === 'number') l.alt += dz; });
+            if (typeof AP.fafAlt === 'number') AP.fafAlt += dz;
+            drawApproach(); return;
+          }
           AP.thrElevM = h; buildRoute(); planCruise(); drawApproach(); ui.renderNav();
         }
       }).catch(() => {});
     } catch (e) { /* ignorat */ }
-    ui.renderNav();
+  }
+  function thrRefreshTick() {
+    const r = AP.rwy; if (!r) return;
+    const [lat, lon] = sim.lla(); const d = distM(lat, lon, r.lat, r.lon) / NM;
+    AP.thrMarks = AP.thrMarks || {};
+    for (const m of [25, 12, 5, 2]) if (d < m && !AP.thrMarks[m]) { AP.thrMarks[m] = 1; queryThrElev(r, true); break; }
   }
 
   function buildRoute() {
@@ -1424,6 +1442,7 @@ function gcrMain() {
     setTimeout(() => { adminCheck(); pollNotices(); claimGrants(); }, 7000);
     setTimeout(() => { checkUpdate(); }, 15000);
     setInterval(() => { try { eventsTick(); } catch (e) { /* */ } }, 30000);
+    setInterval(() => { if (geofsReady()) { try { thrRefreshTick(); } catch (e) { /* */ } } }, 5000);
     setTimeout(() => { try { eventsTick(); } catch (e) { /* */ } }, 9000);
     setInterval(() => { checkUpdate(); }, 3 * 3600000);
     setInterval(() => { try { adminTick(); beaconRetryTick(); } catch (e) { /* */ } }, 2000);
