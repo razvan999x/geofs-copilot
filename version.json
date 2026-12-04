@@ -1,14 +1,14 @@
 {
-  "version": "2.3.4",
-  "date": "2026-11-29",
+  "version": "2.3.5",
+  "date": "2026-12-04",
   "notes_en": [
-    "Fixed: some flights (well-paid missions, very fast aircraft) did not reach the website – your older flights are now sent again automatically",
-    "Fixed: the aircraft no longer spins and gets thrown away when a mission ends",
-    "“↺ Restore the GeoFS original” always brings the original paint back (on the ground)"
+    "Missions now match the aircraft: fighters, aerobatic aircraft, gliders and balloons no longer get passenger or cargo missions",
+    "Realistic seats and cargo for small aircraft (e.g. Baron 55: 5 passengers / 450 kg, Cessna 172: 3 passengers / 180 kg)",
+    "If you switch to an aircraft that cannot carry the mission load, the mission is cancelled at takeoff without a penalty"
   ],
   "notes_ro": [
-    "Reparat: unele zboruri (misiuni bine plătite, avioane foarte rapide) nu ajungeau pe site – zborurile mai vechi se trimit acum din nou automat",
-    "Reparat: avionul nu se mai rotește și nu mai e aruncat departe la sfârșitul unei misiuni",
-    "„↺ Pune originalul GeoFS” aduce mereu înapoi vopseaua originală (la sol)"
+    "Misiunile se potrivesc acum cu avionul: avioanele de luptă, acrobatice, planoarele și baloanele nu mai primesc misiuni cu pasageri sau marfă",
+    "Locuri și marfă realiste pentru avioanele mici (ex. Baron 55: 5 pasageri / 450 kg, Cessna 172: 3 pasageri / 180 kg)",
+    "Dacă schimbi pe un avion care nu poate duce încărcătura, misiunea se anulează la decolare fără penalizare"
   ]
 }

@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.4
+// @version      2.3.5
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.4';
+  const VERSION = '2.3.5';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -2923,16 +2923,52 @@ function gcrMain() {
   let OFFERS = { apt: null, list: [], t: 0 };
   const saveMission = () => store.set('geofsCopilotRO.mission', MISSION);
 
+  /* Capacitate realistă pe tip de avion: avioanele de luptă, acrobatice, planoarele etc. nu iau pasageri/marfă;
+   * avioanele mici cunoscute au locuri și încărcătură reale. Restul: estimare din masă. */
+  const AC_CAPS = [
+    [/pitts|\bextra\b|edge ?540|zlin|\bcap ?(10|21|23)\d?\b|yak-?(52|54|55)|su-?(26|29|31)\b|aerobat/i, { role: 'aerobatic', seats: 0, cargoKg: 0 }],
+    [/glider|planeur|alisport|\bsilent\b|\bask ?\d|discus|ventus|paraglid|parapente|\bhang|balloon|major tom|wright flyer|\bflyer\b/i, { role: 'none', seats: 0, cargoKg: 0 }],
+    [/\bf-?(4|5|8|14|15|16|18|22|35|104|117)\b|f\/a-?18|rafale|typhoon|eurofighter|mirage|gripen|\bmig-?\d|su-?(2[47]|3[0-57]|57)\b|sukhoi|harrier|\ba-?10\b|tornado|viggen|\bj-?(10|20|31)\b|jf-?17|tejas|alpha ?jet|alphajet|\bl-?39|\bt-?38\b|\bhawk\b|\bpc-?(7|9|21)\b|tucano|\bb-?(1b?|2|52)\b|\btu-?(22|95|160)\b|sr-?71|\bu-?2\b|\bx-?\d{1,2}\b|xb-?70|shuttle|spitfire|corsair|f4u|\bp-?(38|40|47|51)\b|bf ?109|\bzero\b|stuka|sopwith|fokker dr|apache|\bah-?64|tiger|cobra/i, { role: 'combat', seats: 0, cargoKg: 0 }],
+    [/\bcub\b|super cub|\b152\b|r22|hughes 269|cabri/i, { seats: 1, cargoKg: 60 }],
+    [/\b172\b|skyhawk|da-?40|diamond|pa-?28|cherokee|warrior|archer|robin/i, { seats: 3, cargoKg: 180 }],
+    [/\b182\b|bonanza|cirrus|sr-?2[02]|mooney/i, { seats: 4, cargoKg: 250 }],
+    [/baron|seneca|da-?42|\btbm\b|malibu|meridian/i, { seats: 5, cargoKg: 450 }],
+    [/ec ?135|h ?135|bell ?(206|407|429)|as ?350|ecureuil|r44|h ?125|alouette/i, { seats: 5, cargoKg: 500 }],
+    [/beaver|dhc-?2/i, { seats: 6, cargoKg: 600 }],
+    [/phenom|citation|learjet|honda ?jet|eclipse|vision jet/i, { seats: 7, cargoKg: 500 }],
+    [/king ?air|pc-?12|pilatus/i, { seats: 9, cargoKg: 1100 }],
+    [/caravan|\b208\b|kodiak/i, { seats: 12, cargoKg: 1400 }],
+    [/twin otter|dhc-?6/i, { seats: 19, cargoKg: 1800 }],
+    [/concorde/i, { seats: 100, cargoKg: 5000 }],
+    [/\batr\b|atr ?72/i, { seats: 70, cargoKg: 7000 }],
+    [/q400|dash ?8|dhc-?8/i, { seats: 78, cargoKg: 8000 }],
+  ];
+  function acCaps(name, mass, light) {
+    const n = String(name || '');
+    for (const [re, c] of AC_CAPS) if (re.test(n)) return Object.assign({ role: 'civil' }, c);
+    return { role: 'civil', seats: Math.max(1, Math.round(light ? clamp(mass / 350, 1, 9) : clamp(mass / 420, 4, 600))), cargoKg: Math.round(clamp(mass * (light ? 0.15 : 0.22), 50, 140000)) };
+  }
+  /** Poate avionul curent duce misiunea? Întoarce null dacă da, altfel motivul. */
+  function missionFitIssue(o, p) {
+    p = p || acProfile();
+    if (o.isPax && o.load > p.seats) return p.seats ? L(`${p.name} are doar ${p.seats} locuri pentru pasageri (misiunea are ${o.load}).`, `The ${p.name} only has ${p.seats} passenger seats (the mission has ${o.load}).`) : L(`${p.name} nu poate lua pasageri.`, `The ${p.name} cannot carry passengers.`);
+    if (!o.isPax && !o.points && o.load > p.cargoKg) return p.cargoKg ? L(`${p.name} poate duce maxim ${p.cargoKg} kg (misiunea are ${o.load} kg).`, `The ${p.name} can carry at most ${p.cargoKg} kg (the mission has ${o.load} kg).`) : L(`${p.name} nu poate transporta marfă.`, `The ${p.name} cannot carry cargo.`);
+    if (o.type === 'skydive' && p.role !== 'civil') return L(`${p.name} nu e potrivit pentru parașutiști.`, `The ${p.name} is not suitable for skydivers.`);
+    return null;
+  }
+
   function acProfile() {
     const ac = sim.ac(), d = ac.definition || {};
     const mass = d.mass || 5000;
     const light = isLight();
+    const caps = acCaps(d.name || ac.aircraftRecord && ac.aircraftRecord.name || ac.id, mass, light);
     return {
+      role: caps.role,
       id: ac.id || d.name || 'ac', name: d.name || ac.id || '?',
       capKg: Math.round(clamp(mass * (light ? 0.14 : 0.28), 40, 160000)),           // capacitatea rezervorului
       maxFlowKgH: clamp(mass * (light ? 0.14 : 0.28), 40, 160000) / (light ? 3.0 : 3.6), // consum la putere maximă
-      seats: Math.max(1, Math.round(light ? clamp(mass / 350, 1, 9) : clamp(mass / 420, 4, 600))),
-      cargoKg: Math.round(clamp(mass * (light ? 0.15 : 0.22), 50, 140000)),
+      seats: caps.seats,
+      cargoKg: caps.cargoKg,
       cruiseKt: AP.cruiseSpd || (light ? 120 : 420),
     };
   }
@@ -3041,9 +3077,11 @@ function gcrMain() {
     bands.forEach(([mn, mx]) => {
       if (mx <= mn) return;
       suggestDestinations(lat, lon, mn, mx, light ? 2000 : 6000).slice(0, 3).forEach((dd) => {
-        const t = MTYPES[Math.floor(Math.random() * 5)]; // tipurile clasice
+        const types = MTYPES.filter((x) => (x.k === 'pax' || x.k === 'vip' || x.k === 'med') ? p.seats >= 1 : p.cargoKg >= 20);
+        if (!types.length) return; // avion de luptă / acrobatic / planor: fără transport
+        const t = types[Math.floor(Math.random() * types.length)]; // tipurile clasice potrivite avionului
         const isPax = t.k === 'pax' || t.k === 'vip' || t.k === 'med';
-        const load = isPax ? Math.max(1, Math.round(p.seats * (t.k === 'vip' ? 0.1 : t.k === 'med' ? 0.05 : 0.5 + Math.random() * 0.5))) : Math.round(p.cargoKg * (0.4 + Math.random() * 0.6));
+        const load = isPax ? Math.min(p.seats, Math.max(1, Math.round(p.seats * (t.k === 'vip' ? 0.1 : t.k === 'med' ? 0.05 : 0.5 + Math.random() * 0.5)))) : Math.max(1, Math.round(p.cargoKg * (0.4 + Math.random() * 0.6)));
         const loadFactor = isPax ? load / p.seats : load / p.cargoKg;
         const pay = Math.round((300 + dd.d * (light ? 6 : 22) * (0.5 + loadFactor)) * t.rate * payMul() / 10) * 10;
         const mins = (dd.d / Math.max(80, p.cruiseKt)) * 60 + 25;
@@ -3058,6 +3096,7 @@ function gcrMain() {
   function acceptMission(o) {
     if (!classAllowed(acClass())) { ui.toast(L('Rangul tău nu permite încă acest avion în misiuni. Cumpără licența de tip din tab-ul Carieră sau alege un avion mai mic.', 'Your rank does not allow this aircraft on missions yet. Buy the type rating in the Career tab or pick a smaller aircraft.'), 9000); return; }
     if (MISSION && MISSION.state !== 'done') { ui.toast(L('Ai deja o misiune activă.', 'You already have an active mission.')); return; }
+    { const why = missionFitIssue(o); if (why) { ui.toast(why + ' ' + L('Alege un avion potrivit sau altă misiune.', 'Pick a suitable aircraft or another mission.'), 9000); return; } }
     MISSION = Object.assign(JSON.parse(JSON.stringify(o)), { state: 'boarding', acceptedAt: Date.now(), boardEnd: Date.now() + (o.isPax ? 30000 : 20000), maxVs: 0, maxG: 1, wasAirborne: false, pIdx: 0 });
     saveMission();
     if (o.points) { if (TRIP.stops.length || AP.rwy) { disengage(true); AP.rwy = null; AP.legs = []; AP.phase = 'OFF'; clearEntities(); TRIP.stops = []; TRIP.from = 0; saveTrip(); ui.renderNav(); ui.renderTrip(); } drawMissionMarks(); ui.toast(L(`${mtype(o.type).icon} ${L(mtype(o.type).ro, mtype(o.type).en)}: punctele sunt pe hartă (romburi aurii). Instrucțiunile apar în casetă după decolare.`, `${mtype(o.type).icon} ${mtype(o.type).en}: the points are on the map (gold diamonds). Directions appear in the instruction box after takeoff.`), 9000); ui.renderMissions && ui.renderMissions(); return; }
@@ -3085,7 +3124,14 @@ function gcrMain() {
       if (Date.now() >= MISSION.boardEnd) { MISSION.state = 'ready'; MISSION.readyAt = Date.now(); saveMission(); say('Boarding complete', 0); ui.toast(L('Îmbarcare terminată – poți pleca (Zbor complet / Shift+P).', 'Boarding complete – you can depart (Full flight / Shift+P).')); ui.renderMissions && ui.renderMissions(); }
       return;
     }
-    if (MISSION.state === 'ready' && !onG) { MISSION.state = 'flying'; MISSION.departedAt = Date.now(); saveMission(); }
+    if (MISSION.state === 'ready' && !onG) {
+      const why = missionFitIssue(MISSION);
+      if (why) { // avionul a fost schimbat după îmbarcare: misiunea se anulează fără penalizare
+        ui.toast(L('Misiune anulată (fără penalizare): ', 'Mission cancelled (no penalty): ') + why, 10000);
+        airOnMission(null, false); MISSION = null; saveMission(); drawMissionMarks(); ui.renderMissions && ui.renderMissions(); return;
+      }
+      MISSION.state = 'flying'; MISSION.departedAt = Date.now(); saveMission();
+    }
     if (MISSION.state === 'flying') {
       if (!onG) {
         MISSION.wasAirborne = true;
@@ -3214,7 +3260,7 @@ function gcrMain() {
       else { offers.style.display = ''; if (!OFFERS.t || Date.now() - OFFERS.t > 300000) generateOffers(); }
       if (MISSION || !sim.onGround()) { /* nimic de listat */ }
       else if (!OFFERS.apt) offers.append(el('div', { class: 'gcr-item gcr-muted' }, L('Misiunile apar când ești la sol pe un aeroport.', 'Missions appear when you are on the ground at an airport.')));
-      else if (!OFFERS.list.length) offers.append(el('div', { class: 'gcr-item gcr-muted' }, L('Nicio misiune potrivită pentru avionul ăsta aici.', 'No suitable missions for this aircraft here.')));
+      else if (!OFFERS.list.length) { const pr = acProfile(); offers.append(el('div', { class: 'gcr-item gcr-muted' }, pr.role === 'combat' || pr.role === 'aerobatic' || pr.role === 'none' ? L(`${pr.name} nu poate transporta pasageri sau marfă. Alege un avion de linie, de transport sau un avion mic de turism pentru misiuni.`, `The ${pr.name} cannot carry passengers or cargo. Pick an airliner, a transport or a small touring aircraft for missions.`) : L('Nicio misiune potrivită pentru avionul ăsta aici.', 'No suitable missions for this aircraft here.'))); }
       if (!MISSION && sim.onGround()) OFFERS.list.forEach((o) => {
         const t = mtype(o.type);
         offers.append(el('div', { class: 'gcr-item' },
@@ -3978,8 +4024,9 @@ function gcrMain() {
     const r10 = (x) => Math.round((x * payMul()) / 10) * 10;
     const dl = (nm, k) => Math.round(((nm / cruise) * 60 + 20) * k);
     const mk = (o) => Object.assign({ id: rid(), from: here.apt, locked }, o);
-    // bush: pistă scurtă (doar avioane ușoare)
-    if (light) {
+    if (p.role === 'none') return out; // planoare, baloane, parapante
+    // bush: pistă scurtă (doar avioane ușoare cu locuri)
+    if (light && p.seats >= 1) {
       const c = [];
       for (const s of DB.search) {
         const a = s.a; if (a.type !== 'small_airport' || !a.maxLen || a.maxLen < 700 || a.maxLen > 2700 || a.apt === here.apt) continue;
@@ -3994,7 +4041,7 @@ function gcrMain() {
     // tur turistic: survolezi obiective celebre și te întorci
     const R = light ? 60 : 140;
     let lm = LANDMARKS.map(([n, la, lo]) => ({ n, la, lo, d: distM(a0.lat, a0.lon, la, lo) / NM })).filter((x) => x.d <= R && x.d > 2);
-    if (lm.length) {
+    if (lm.length && p.seats >= 1) {
       lm = lm.sort(() => Math.random() - 0.5).slice(0, 3);
       const ord = []; let cur = { la: a0.lat, lo: a0.lon }, nm = 0;
       while (lm.length) { lm.sort((x, y) => distM(cur.la, cur.lo, x.la, x.lo) - distM(cur.la, cur.lo, y.la, y.lo)); const nx = lm.shift(); nm += distM(cur.la, cur.lo, nx.la, nx.lo) / NM; ord.push(nx); cur = nx; }
@@ -4004,7 +4051,7 @@ function gcrMain() {
         points: ord.map((x) => ({ kind: 'pass', name: x.n, lat: x.la, lon: x.lo, r: light ? 1.5 : 2.5, maxAgl })) }));
     }
     // parașutiști: urci deasupra aeroportului și lansezi
-    if (ci <= 2) {
+    if (ci <= 2 && p.role === 'civil' && p.seats >= 1) {
       const alt = Math.round(((a0.elevFt || 0) + (light ? 8000 : 10000)) / 500) * 500;
       out.push(mk({ type: 'skydive', to: here.apt, nm: 10, isPax: true, load: Math.max(1, Math.min(p.seats, 15)), pay: r10(450 + alt / 12), deadlineMin: light ? 55 : 40,
         points: [{ kind: 'drop', name: L('Zona de salt', 'Drop zone') + ' ' + here.apt, lat: a0.lat, lon: a0.lon, r: 1.5, minAlt: alt, maxKt: light ? 120 : 160 }] }));
@@ -4016,7 +4063,7 @@ function gcrMain() {
       const pts = [];
       for (let i = 0; i < 3; i++) { const [la, lo] = destPoint(a0.lat, a0.lon, brg, (start + leg * i) * NM); pts.push({ kind: 'survey', name: L('Fotografia', 'Photo') + ' ' + (i + 1) + '/3', lat: la, lon: lo, r: light ? 0.8 : 1.5, altFt: alt, tol: light ? 250 : 400 }); }
       const nm = (start + leg * 2) * 2;
-      out.push(mk({ type: 'survey', to: here.apt, nm, isPax: false, load: light ? 60 : 400, pay: r10((400 + nm * (light ? 9 : 15)) * 1.4), deadlineMin: dl(nm, 1.9), points: pts }));
+      out.push(mk({ type: 'survey', to: here.apt, nm, isPax: false, load: Math.min(light ? 60 : 400, p.cargoKg), pay: r10((400 + nm * (light ? 9 : 15)) * 1.4), deadlineMin: dl(nm, 1.9), points: pts }));
     }
     // căutare și salvare: găsește naufragiatul în zonă, apoi aterizează pe orice aeroport
     {
@@ -4024,7 +4071,7 @@ function gcrMain() {
       const [tla, tlo] = destPoint(a0.lat, a0.lon, brg, d * NM);
       const [zla, zlo] = destPoint(tla, tlo, Math.random() * 360, Math.random() * 3 * NM);
       const nm = Math.round(d * 2 + 10);
-      out.push(mk({ type: 'sar', to: here.apt, anyApt: true, nm, isPax: false, load: light ? 50 : 300, pay: r10((700 + nm * (light ? 10 : 16)) * 1.6), deadlineMin: dl(nm, 2.2) + 10,
+      out.push(mk({ type: 'sar', to: here.apt, anyApt: true, nm, isPax: false, load: Math.min(light ? 50 : 300, p.cargoKg), pay: r10((700 + nm * (light ? 10 : 16)) * 1.6), deadlineMin: dl(nm, 2.2) + 10,
         points: [{ kind: 'search', name: L('Zona de căutare', 'Search zone'), lat: zla, lon: zlo, zoneNm: 5, tLat: tla, tLon: tlo, r: 0.7, maxAgl: light ? 2000 : 3500 }] }));
     }
     return out.sort(() => Math.random() - 0.5).slice(0, light ? 4 : 3);

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.5
+- Missions now fit the aircraft (suggested by a player). Fighters, military trainers, warbirds and aerobatic aircraft get no passenger or cargo missions, only survey and search-and-rescue flights. Gliders, balloons and paragliders get no missions. Small aircraft have realistic capacities, for example Beechcraft Baron 55: 5 passengers / 450 kg, Cessna 172: 3 passengers / 180 kg, Piper Cub: 1 passenger / 60 kg. Airliners keep the estimate from their mass.
+- A mission cannot be accepted with an aircraft that cannot carry its load. If you change aircraft after boarding, the mission is cancelled at takeoff without a penalty.
+
 ## 2.3.4
 - Fixed flights missing from the website and the leaderboard. The server refused some flights: well-paid missions (above an old pay limit), very fast aircraft (Concorde, fighters) and landings with an extreme vertical speed. These flights were still counted in the plugin, so the XP, missions, airports and countries shown in Copilot were higher than on the website. The limits are now realistic, and extreme values are capped instead of refusing the flight.
 - Flights that could not be uploaded (no internet, an error, an old version) are now sent again automatically, up to your last 40 flights from the last 59 days. They count for XP, airports, countries and hours, but not for streaks, events or the weekly contest.
