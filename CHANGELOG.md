@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.4
+- Fixed flights missing from the website and the leaderboard. The server refused some flights: well-paid missions (above an old pay limit), very fast aircraft (Concorde, fighters) and landings with an extreme vertical speed. These flights were still counted in the plugin, so the XP, missions, airports and countries shown in Copilot were higher than on the website. The limits are now realistic, and extreme values are capped instead of refusing the flight.
+- Flights that could not be uploaded (no internet, an error, an old version) are now sent again automatically, up to your last 40 flights from the last 59 days. They count for XP, airports, countries and hours, but not for streaks, events or the weekly contest.
+
 ## 2.3.3
 - Fixed: at the end of a mission the aircraft could start spinning and be thrown far away (reported on Facebook). The weight & balance feature changed the aircraft mass inside the GeoFS physics engine; when the payload was unloaded, that change could break the physics. The plugin no longer touches the physics: the mission payload weight is only shown.
 

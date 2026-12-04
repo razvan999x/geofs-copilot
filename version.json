@@ -1,14 +1,14 @@
 {
-  "version": "2.3.3",
+  "version": "2.3.4",
   "date": "2026-11-29",
   "notes_en": [
+    "Fixed: some flights (well-paid missions, very fast aircraft) did not reach the website – your older flights are now sent again automatically",
     "Fixed: the aircraft no longer spins and gets thrown away when a mission ends",
-    "Livery Studio: projects reopen with all their layers, so you can keep editing them",
     "“↺ Restore the GeoFS original” always brings the original paint back (on the ground)"
   ],
   "notes_ro": [
+    "Reparat: unele zboruri (misiuni bine plătite, avioane foarte rapide) nu ajungeau pe site – zborurile mai vechi se trimit acum din nou automat",
     "Reparat: avionul nu se mai rotește și nu mai e aruncat departe la sfârșitul unei misiuni",
-    "Livery Studio: proiectele se redeschid cu toate straturile și le poți modifica în continuare",
     "„↺ Pune originalul GeoFS” aduce mereu înapoi vopseaua originală (la sol)"
   ]
 }

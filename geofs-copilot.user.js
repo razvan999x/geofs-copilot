@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.3
+// @version      2.3.4
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.3';
+  const VERSION = '2.3.4';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -3457,6 +3457,29 @@ function gcrMain() {
       cloudSave(true);
     } catch (e) { console.warn('[GeoFS Copilot] online', e.message); rec.onlineErr = e.message; saveLog(); }
   }
+  /** Zborurile care nu au ajuns pe server (fără internet, eroare, versiune veche) se retrimit ca „întârziate”. */
+  const RETRY = { busy: false, t: 0 };
+  async function retryFailedUploads() {
+    if (RETRY.busy || !settings.onlineSync || !CAREER.key || Date.now() - RETRY.t < 5 * 60000) return;
+    RETRY.busy = true; RETRY.t = Date.now(); let n = 0;
+    try {
+      const now = Date.now();
+      const todo = LOGB.list.filter((r) => !r.online && r.t && r.duration_min >= 1 && (r.retries || 0) < 5 && now - r.t < 59 * 86400000 && now - r.t > 10 * 60000).reverse();
+      for (const rec of todo) {
+        try {
+          const flight = Object.assign({}, rec); flight.track = (rec.track || []).length > 300 ? decimate(rec.track, 300) : rec.track;
+          delete flight.deadstick; delete flight.online; delete flight.onlineErr; delete flight.retries; flight.late = true;
+          const res = await rpc('submit_flight', { p_key: CAREER.key, p_callsign: myCallsign(), p_flight: flight, p_achievements: Object.keys(CAREER.ach).concat(Object.keys(CAREER.lessons).map((k) => 'lesson_' + k)) });
+          rec.online = true; delete rec.onlineErr; if (!res.duplicate) n++;
+          if (res.xp != null && res.xp > CAREER.xp) CAREER.xp = res.xp;
+        } catch (e) { rec.retries = (rec.retries || 0) + 1; rec.onlineErr = e.message; }
+        saveLog(); await new Promise((r) => setTimeout(r, 1500));
+      }
+      if (n) { saveCareer(); LB.t = 0; ui.toast(L(`📤 ${n} zboruri mai vechi au ajuns acum pe site și în clasament.`, `📤 ${n} older flights have now reached the website and the leaderboard.`), 8000); if (ui.renderCareer) ui.renderCareer(); }
+    } finally { RETRY.busy = false; }
+  }
+  setTimeout(() => { retryFailedUploads().catch(() => {}); }, 25000);
+  setInterval(() => { retryFailedUploads().catch(() => {}); }, 15 * 60000);
   const LB = { t: 0, list: [], err: null };
   async function loadLeaderboard() {
     if (Date.now() - LB.t < 60000) return;
