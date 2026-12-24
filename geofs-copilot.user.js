@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.6
+// @version      2.3.7
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -123,7 +123,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.6';
+  const VERSION = '2.3.7';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -4471,7 +4471,7 @@ function gcrMain() {
     if (document.getElementById('gcr-notice') || !NOTICES.queue.length) return;
     const n = NOTICES.queue.shift();
     const msg = el('div', { style: 'white-space:pre-wrap;font-size:14px;line-height:1.4;margin:6px 0 8px' }); msg.textContent = n.message;
-    const box = el('div', { id: 'gcr-notice', style: 'position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:100001;max-width:460px;width:calc(100% - 40px);background:rgba(28,14,48,.97);border:2px solid #e040fb;border-radius:12px;padding:12px 14px;color:#fff;font:13px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.6)' },
+    const box = el('div', { id: 'gcr-notice', style: 'position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:100001;max-width:460px;width:calc(100% - 40px);max-height:75vh;overflow:auto;background:rgba(28,14,48,.97);border:2px solid #e040fb;border-radius:12px;padding:12px 14px;color:#fff;font:13px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.6)' },
       el('div', { style: 'display:flex;justify-content:space-between;align-items:center' }, el('b', { style: 'color:#f3b6ff' }, `📢 GeoFS Copilot${n.personal ? L(' · mesaj pentru tine', ' · message for you') : ''}`), el('span', { class: 'gcr-muted', style: 'font-size:11px' }, new Date(n.at).toLocaleString())),
       msg, el('button', { class: 'gcr-btn sm ok', onclick: () => { box.remove(); showNextNotice(); } }, 'OK'));
     ['mousedown', 'pointerdown', 'wheel', 'keydown'].forEach((t) => box.addEventListener(t, (e) => e.stopPropagation()));
@@ -4537,7 +4537,7 @@ function gcrMain() {
     const A = { pilots: [], sent: [], q: '', to: '' };
     const loadPilots = async () => { try { A.pilots = await rpc('admin_pilots', { p_key: CAREER.key, p_q: A.q }) || []; } catch (e) { ui.toast('Admin: ' + e.message); } render(); };
     const loadSent = async () => { try { A.sent = await rpc('admin_list_notices', { p_key: CAREER.key }) || []; } catch (e) { /* */ } render(); };
-    const msg = el('textarea', { rows: 3, maxlength: 400, placeholder: L('Mesajul tău (max. 400 caractere)…', 'Your message (max 400 characters)…'), style: 'width:100%;box-sizing:border-box;resize:vertical' });
+    const msg = el('textarea', { rows: 6, maxlength: 2000, placeholder: L('Mesajul tău (max. 2000 caractere)…', 'Your message (max 2000 characters)…'), style: 'width:100%;box-sizing:border-box;resize:vertical' });
     const search = el('input', { placeholder: L('Caută pilot după indicativ', 'Search pilot by callsign'), style: 'flex:1;min-width:0' });
     search.addEventListener('keydown', (e) => { if (e.key === 'Enter') { A.q = search.value.trim(); loadPilots(); } });
     const target = el('select', { style: 'flex:1;min-width:0' });

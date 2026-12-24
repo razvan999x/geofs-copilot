@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.7
+- Fixed (server): the progress of very experienced pilots (an airline with 20 aircraft plus a large passport) was larger than the server accepted, so it was no longer saved, and the airline ranking still showed the old fleet (reported by a player). The limit is much larger now; the missing data is sent automatically the next time GeoFS starts.
+- Admin messages can now be up to 2000 characters (was 400), and long messages scroll in the popup.
+
 ## 2.3.6
 - Approach guidance: the glide path could lead below the runway (reported by a player: “the glide path leads lower, but I can't go lower”). The runway height was measured only once, when the runway was chosen; if the airport was still far away, GeoFS had only coarse terrain loaded there, and the height could be too low. It is now measured again at 25, 12, 5 and 2 NM, and the path is corrected without resetting the route.
 

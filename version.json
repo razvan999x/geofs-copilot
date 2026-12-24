@@ -1,16 +1,16 @@
 {
-  "version": "2.3.6",
-  "date": "2026-12-04",
+  "version": "2.3.7",
+  "date": "2026-12-24",
   "notes_en": [
+    "Fixed: very large airlines (20 aircraft, big passports) were no longer saved to the server – the airline ranking now shows them correctly",
     "Approach: the glide path no longer leads below the runway – the runway height is measured again on the way in (25, 12, 5 and 2 NM)",
     "Missions now match the aircraft: fighters, aerobatic aircraft, gliders and balloons no longer get passenger or cargo missions",
-    "Realistic seats and cargo for small aircraft (e.g. Baron 55: 5 passengers / 450 kg, Cessna 172: 3 passengers / 180 kg)",
-    "If you switch to an aircraft that cannot carry the mission load, the mission is cancelled at takeoff without a penalty"
+    "Realistic seats and cargo for small aircraft (e.g. Baron 55: 5 passengers / 450 kg, Cessna 172: 3 passengers / 180 kg)"
   ],
   "notes_ro": [
+    "Reparat: companiile foarte mari (20 de avioane, pașapoarte mari) nu se mai salvau pe server – clasamentul companiilor le arată acum corect",
     "Apropiere: panta de coborâre nu mai duce sub pistă – înălțimea pistei se măsoară din nou pe drum (la 25, 12, 5 și 2 NM)",
     "Misiunile se potrivesc acum cu avionul: avioanele de luptă, acrobatice, planoarele și baloanele nu mai primesc misiuni cu pasageri sau marfă",
-    "Locuri și marfă realiste pentru avioanele mici (ex. Baron 55: 5 pasageri / 450 kg, Cessna 172: 3 pasageri / 180 kg)",
-    "Dacă schimbi pe un avion care nu poate duce încărcătura, misiunea se anulează la decolare fără penalizare"
+    "Locuri și marfă realiste pentru avioanele mici (ex. Baron 55: 5 pasageri / 450 kg, Cessna 172: 3 pasageri / 180 kg)"
   ]
 }
