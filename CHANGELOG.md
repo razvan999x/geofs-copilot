@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.0 – Airline Life
+- **Timetable.** Every aircraft with a route now flies real rotations hub → destination → hub between 05:00 and 23:00 UTC, with flight numbers (e.g. FAS101). The Airline tab shows a departures & arrivals board with live statuses: Scheduled, Boarding, Final call, In flight, Landed, Delayed, Cancelled. Delays become rarer as your reputation grows.
+- **Fly your own scheduled flights.** At the departure airport, from 45 minutes before to 60 minutes after the departure time, press “Fly it”. Scheduled flights pay more than normal missions, give +15% for arriving on time (within 15 minutes), and change your reputation more. A scheduled flight you abandon or fail costs reputation.
+- **Passenger satisfaction** on every passenger flight. Steep bank, strong G-forces, steep pitch and very high climb or descent rates make passengers unhappy. Satisfaction = comfort + landing + punctuality, and it changes the pay (up to about ±12%). Above 90% passengers leave tips. Every flight leaves a passenger review (1–5 stars) that changes your airline's reputation; the last reviews and the average are shown in the Airline tab.
+- **Cabin audio.** The captain welcomes the passengers when boarding is complete, announces the cruise and the descent, and thanks them after landing. Passengers applaud after a smooth, comfortable flight. New V1 and Rotate callouts on the takeoff roll of larger aircraft. The cabin announcements and applause can be turned off in Settings.
+
 ## 2.3.7
 - Fixed (server): the progress of very experienced pilots (an airline with 20 aircraft plus a large passport) was larger than the server accepted, so it was no longer saved, and the airline ranking still showed the old fleet (reported by a player). The limit is much larger now; the missing data is sent automatically the next time GeoFS starts.
 - Admin messages can now be up to 2000 characters (was 400), and long messages scroll in the popup.

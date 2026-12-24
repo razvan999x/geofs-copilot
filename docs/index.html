@@ -167,7 +167,7 @@ const ACH = {first_flight:['🛫','First flight','Primul zbor'],butter:['🧈','
   streak7:['🔥','One week straight','O săptămână la rând'],streak30:['☄️','Unstoppable','De neoprit'],daily:['🏆','Challenge accepted','Provocare acceptată'],daily_top3:['🥇','On the podium','Pe podium'],
   contest_podium:['🏅','Landing contest podium','Podium la concursul de aterizare'],airline:['🏢','CEO','Director general'],fleet5:['🛫','Fleet','Flotă'],bush_pilot:['🛩️','Bush pilot','Pilot bush'],
   tour_guide:['📸','Tour guide','Ghid turistic'],skydive:['🪂','Jump pilot','Lansare reușită'],surveyor:['🗺️','Surveyor','Cartograf'],sar_hero:['🛟','Rescuer','Salvator'],season_podium:['🏅','Season podium','Podium de sezon']};
-const MT = {pax:'🧑‍🤝‍🧑',cargo:'📦',fragile:'🍷',med:'🚑',vip:'🎩',bush:'🛩️',tour:'📸',skydive:'🪂',survey:'🗺️',sar:'🔎'};
+const MT = {sched:'🛫',pax:'🧑‍🤝‍🧑',cargo:'📦',fragile:'🍷',med:'🚑',vip:'🎩',bush:'🛩️',tour:'📸',skydive:'🪂',survey:'🗺️',sar:'🔎'};
 const flag = (c) => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0))) : '🏳️';
 const cname = (c) => { try { return new Intl.DisplayNames([lang], {type:'region'}).of(c); } catch (e) { return c; } };
 let lang = localStorage.getItem('gcLang') || ((navigator.language||'').startsWith('ro') ? 'ro' : 'en');

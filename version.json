@@ -1,16 +1,16 @@
 {
-  "version": "2.3.7",
+  "version": "3.0.0",
   "date": "2026-12-24",
   "notes_en": [
-    "Fixed: very large airlines (20 aircraft, big passports) were no longer saved to the server – the airline ranking now shows them correctly",
-    "Approach: the glide path no longer leads below the runway – the runway height is measured again on the way in (25, 12, 5 and 2 NM)",
-    "Missions now match the aircraft: fighters, aerobatic aircraft, gliders and balloons no longer get passenger or cargo missions",
-    "Realistic seats and cargo for small aircraft (e.g. Baron 55: 5 passengers / 450 kg, Cessna 172: 3 passengers / 180 kg)"
+    "✈ AIRLINE LIFE: your airline now has a real timetable – flight numbers, departures board, delays and cancellations (Airline tab)",
+    "Fly your airline's scheduled flights yourself: big pay, an on-time bonus and reputation",
+    "Passenger satisfaction on every passenger flight: smooth flying, good landings and punctuality bring tips, 5-star reviews and higher income",
+    "Captain announcements in the cabin (welcome, cruise, descent, arrival), applause after a great landing, and V1 / Rotate callouts"
   ],
   "notes_ro": [
-    "Reparat: companiile foarte mari (20 de avioane, pașapoarte mari) nu se mai salvau pe server – clasamentul companiilor le arată acum corect",
-    "Apropiere: panta de coborâre nu mai duce sub pistă – înălțimea pistei se măsoară din nou pe drum (la 25, 12, 5 și 2 NM)",
-    "Misiunile se potrivesc acum cu avionul: avioanele de luptă, acrobatice, planoarele și baloanele nu mai primesc misiuni cu pasageri sau marfă",
-    "Locuri și marfă realiste pentru avioanele mici (ex. Baron 55: 5 pasageri / 450 kg, Cessna 172: 3 pasageri / 180 kg)"
+    "✈ AIRLINE LIFE: compania ta are acum un orar real – numere de zbor, tablou de plecări, întârzieri și anulări (tab-ul Companie)",
+    "Zboară tu cursele de linie ale companiei: plată mare, bonus de punctualitate și reputație",
+    "Satisfacția pasagerilor la fiecare zbor cu pasageri: zborul lin, aterizarea bună și punctualitatea aduc bacșiș, recenzii de 5 stele și venituri mai mari",
+    "Anunțurile comandantului în cabină (bun venit, croazieră, coborâre, sosire), aplauze după o aterizare reușită și call-out-uri V1 / Rotate"
   ]
 }

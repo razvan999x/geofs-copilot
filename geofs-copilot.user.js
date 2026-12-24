@@ -2,7 +2,7 @@
 // @name         GeoFS Copilot – auto takeoff, navigation, ILS approach & autoland
 // @name:ro      GeoFS Copilot – decolare automată, navigație, apropiere ILS și aterizare
 // @namespace    geofs-copilot-ro
-// @version      2.3.7
+// @version      3.0.0
 // @description  Pick a destination by city name and fly from takeoff to landing: automatic takeoff, stopovers, moving map, step-by-step instructions, 3D approach corridor, ILS-style alignment, autoland, HUD, landing score, extended autopilot and aircraft systems panel.
 // @description:ro Alegi destinația după oraș și zbori de la decolare la aterizare: decolare automată, escale, hartă, instrucțiuni pas cu pas, culoar de apropiere 3D, aliniere ca ILS, aterizare automată, HUD, scor de aterizare, autopilot extins și panou cu sistemele avionului.
 // @author       Razvan Cristea
@@ -93,6 +93,7 @@ function gcrMain() {
     minimumsFt: 200,      // decuplare AP dacă autoland e oprit
     drawTunnel: true,     // culoar 3D
     voice: true,          // anunțuri vocale
+    cabinAudio: true,     // anunțurile comandantului + aplauze
     hudVisible: true,
     panelVisible: true,
     panelPos: null,
@@ -123,7 +124,7 @@ function gcrMain() {
   const saveSettings = () => store.set(LS_KEY, settings);
   /** Text în limba aleasă: L('română', 'English'). Implicit engleză. */
   const L = (ro, en) => (settings.lang === 'ro' ? ro : en);
-  const VERSION = '2.3.7';
+  const VERSION = '3.0.0';
   const AUTHOR = 'Razvan Cristea';
   const REPO_URL = 'https://github.com/razvan999x/geofs-copilot';
 
@@ -1118,6 +1119,7 @@ function gcrMain() {
     const st = approachState();
     const agl = st && st.distBefore > -500 && st.distBefore < 8 * NM ? Math.min(st.hatFt, v.haglFeet) : v.haglFeet;
     const vs = v.verticalSpeed || 0;
+    try { if (!quietCallouts()) takeoffCallouts(v); } catch (e) { /* */ }
     LA.vsHist.push({ t: now, vs }); while (LA.vsHist.length && now - LA.vsHist[0].t > 700) LA.vsHist.shift();
 
     // ------ avertizări ------
@@ -1884,6 +1886,7 @@ function gcrMain() {
       el('b', { style: 'display:block;margin-top:8px' }, L('Afișare și sunet', 'Display and sound')),
       chk('hudVisible', L('Afișează HUD-ul (Shift+H)', 'Show the HUD (Shift+H)'), () => { ui.hud.style.display = settings.hudVisible ? '' : 'none'; }),
       chk('voice', L('Anunțuri vocale (callouts / avertizări)', 'Voice callouts and warnings')),
+      chk('cabinAudio', L('Anunțurile comandantului și aplauzele pasagerilor', 'Captain announcements and passenger applause')),
       chk('ndTraffic', L('Arată traficul pe hartă (★ auriu = utilizatori GeoFS Copilot)', 'Show traffic on the map (gold ★ = GeoFS Copilot users)')),
       el('b', { style: 'display:block;margin-top:8px' }, L('Taste rapide', 'Keyboard shortcuts')),
       el('div', { html: [
@@ -3080,6 +3083,7 @@ function gcrMain() {
     { k: 'fragile', ro: 'Marfă fragilă', en: 'Fragile cargo', icon: '🍷', rate: 1.3 },
     { k: 'med', ro: 'Transport medical urgent', en: 'Urgent medical flight', icon: '🚑', rate: 1.6 },
     { k: 'vip', ro: 'Zbor VIP', en: 'VIP flight', icon: '🎩', rate: 2.0 },
+    { k: 'sched', ro: 'Zbor de linie', en: 'Scheduled flight', icon: '🛫', rate: 1.3 },
   ];
   const mtype = (k) => MTYPES.find((t) => t.k === k) || MTYPES[0];
 
@@ -3096,7 +3100,7 @@ function gcrMain() {
     bands.forEach(([mn, mx]) => {
       if (mx <= mn) return;
       suggestDestinations(lat, lon, mn, mx, light ? 2000 : 6000).slice(0, 3).forEach((dd) => {
-        const types = MTYPES.filter((x) => (x.k === 'pax' || x.k === 'vip' || x.k === 'med') ? p.seats >= 1 : p.cargoKg >= 20);
+        const types = MTYPES.filter((x) => x.k !== 'sched').filter((x) => (x.k === 'pax' || x.k === 'vip' || x.k === 'med') ? p.seats >= 1 : p.cargoKg >= 20);
         if (!types.length) return; // avion de luptă / acrobatic / planor: fără transport
         const t = types[Math.floor(Math.random() * types.length)]; // tipurile clasice potrivite avionului
         const isPax = t.k === 'pax' || t.k === 'vip' || t.k === 'med';
@@ -3127,6 +3131,7 @@ function gcrMain() {
   }
   function abandonMission() {
     if (!MISSION) return;
+    try { schedFailed(MISSION); } catch (e) { /* */ }
     const pen = Math.round(MISSION.pay * 0.2);
     ECON.balance -= pen; ECON.history.unshift({ t: Date.now(), from: MISSION.from, to: MISSION.to, type: MISSION.type, result: 'abandoned', pay: -pen });
     ECON.history = ECON.history.slice(0, 25); saveEcon();
@@ -3137,6 +3142,7 @@ function gcrMain() {
 
   function missionTick() {
     if (!MISSION || !DB.loaded) return;
+    try { cabinTick(); } catch (e) { /* */ }
     const v = sim.v(), onG = sim.onGround();
     const [lat, lon] = sim.lla();
     if (MISSION.state === 'boarding') {
@@ -3157,6 +3163,7 @@ function gcrMain() {
         MISSION.maxBank = Math.max(MISSION.maxBank || 0, Math.abs(v.aroll || 0));
         MISSION.maxG = Math.max(MISSION.maxG || 1, v.loadFactor || 1);
         pointsTick();
+        try { satTick(v); } catch (e) { /* */ }
       }
       // a aterizat și s-a oprit: la destinație sau în altă parte
       if (onG && MISSION.wasAirborne && (v.groundSpeedKnt || 0) < 5) {
@@ -3187,6 +3194,7 @@ function gcrMain() {
     if (!diverted && flownMin > m.deadlineMin) { const late = m.type === 'med' ? 0.5 : 0.2; pay -= Math.round(m.pay * late); notes.push(L(`−${late * 100}% întârziere`, `−${late * 100}% late`)); }
     else if (m.type === 'med' || m.type === 'vip') { pay += Math.round(m.pay * 0.1); notes.push(L('+10% la timp', '+10% on time')); }
     try { pay += specialScoring(m, landing, notes); } catch (e) { console.warn('[GeoFS Copilot] scoring', e); }
+    try { pay += paxScoring(m, landing, notes); cabinArrival(m); } catch (e) { console.warn('[GeoFS Copilot] pax', e); }
     pay = Math.max(0, pay);
     ECON.balance += pay; ECON.earned += pay; ECON.missions++;
     if (MACH[m.type]) unlock(MACH[m.type]);
@@ -3200,6 +3208,7 @@ function gcrMain() {
   }
   function failMission(why) {
     const m = MISSION; if (!m) return;
+    try { schedFailed(m); } catch (e) { /* */ }
     ECON.history.unshift({ t: Date.now(), from: m.from, to: m.to, type: m.type, result: 'failed', pay: 0 }); ECON.history = ECON.history.slice(0, 25); saveEcon();
     ui.toast(L('Misiune eșuată: ', 'Mission failed: ') + why, 10000); say('Mission failed', 0);
     airOnMission(null, false);
@@ -3302,6 +3311,7 @@ function gcrMain() {
         <div class="score" style="color:#4cff8f">$${pay.toLocaleString('en-US')}</div>
         <div class="gcr-muted">${L('plată de bază', 'base pay')} $${m.pay} · ${Math.round(mins)} min</div>
         ${notes.length ? '<div style="margin-top:6px">' + notes.join('<br>') + '</div>' : ''}
+        ${m.review ? `<div style="margin-top:8px;font-style:italic;color:#ffd54f">“${esc(L(m.review[1], m.review[0]))}”</div>` : ''}
         <div style="margin-top:8px">${L('Sold', 'Balance')}: <b>$${Math.round(ECON.balance).toLocaleString('en-US')}</b></div>
         <div class="gcr-muted" style="margin-top:8px">${L('(click pentru a închide)', '(click to close)')}</div>`;
       e.style.display = 'block'; e.onclick = () => { e.style.display = 'none'; };
@@ -4394,6 +4404,7 @@ function gcrMain() {
         el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm ok', onclick: () => { airCollect(); ui.renderAirline(); ui.renderMissions && ui.renderMissions(); } }, '💰 ' + L('Încasează', 'Collect')),
           el('span', { class: 'gcr-muted' }, `${L('Total câștigat', 'Total earned')}: ${money(AIR.earned || 0)} · ${L('sold', 'balance')} ${money(ECON.balance)}`)),
         el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm', onclick: moveHub }, '📍 ' + L(`Mută hub-ul aici (${money(HUB_MOVE_COST)})`, `Move hub here (${money(HUB_MOVE_COST)})`)))));
+      try { box.append(departuresBoard()); const rc = reviewsCard(); if (rc) box.append(rc); } catch (e) { console.warn('[GeoFS Copilot] board', e); }
       try { const cc = contractCard(); if (cc) box.append(cc); } catch (e) { /* */ }
       // flota
       const dests = airPioneered();
@@ -5005,6 +5016,217 @@ function gcrMain() {
       el('div', { class: 'gcr-bar', style: 'margin:5px 0 3px' }, el('div', { style: `width:${Math.round((Math.min(c.done, c.need) / c.need) * 100)}%;background:#40c4ff` })),
       el('div', {}, c.paid ? L(`✓ Îndeplinit – ai primit ${money(c.reward)}. Contract nou luni.`, `✓ Completed – you received ${money(c.reward)}. New contract on Monday.`) : L(`${c.done}/${c.need} · recompensă ${money(c.reward)} + 5 reputație`, `${c.done}/${c.need} · reward ${money(c.reward)} + 5 reputation`)),
       !c.paid ? el('div', { class: 'gcr-row' }, el('button', { class: 'gcr-btn sm', onclick: () => setSingleDestination(sim.onGround() && nearestAirports(...sim.lla().slice(0, 2), 1)[0] && nearestAirports(...sim.lla().slice(0, 2), 1)[0].apt === c.to ? AIR.hub : c.to) }, '🧭 ' + L('Setează traseul', 'Set the route'))) : null);
+  }
+
+  /* =====================================================================
+   *  AIRLINE LIFE (3.0): orarul companiei, zboruri de linie, satisfacția pasagerilor,
+   *  recenzii, anunțuri în cabină și aplauze.
+   * ===================================================================== */
+  const SCHED_KT = [110, 170, 280, 440, 480, 520];   // viteza medie de bloc pe clasă
+  function hash32(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  const srand = (s) => (hash32(s) % 100000) / 100000;
+  const hhmm = (t) => new Date(t).toISOString().slice(11, 16);
+  function schedBlockMin(a) { return Math.round(((a.routeNm || 50) / (SCHED_KT[a.cls] || 300)) * 60 + 20); }
+  /** Orarul unei zile UTC: fiecare avion cu rută face rotații hub → destinație → hub între 05:00 și 23:00 UTC. */
+  function schedForDay(day) {
+    if (!AIR || !AIR.fleet) return [];
+    const d0 = Date.parse(day + 'T00:00:00Z'), out = [];
+    const rep = AIR.rep == null ? 50 : AIR.rep;
+    AIR.fleet.forEach((a, i) => {
+      if (!a.route) return;
+      const blk = schedBlockMin(a), turn = a.cls >= 4 ? 75 : a.cls >= 3 ? 45 : 30;
+      const rot = 2 * (blk + turn);
+      const n = clamp(Math.floor((18 * 60) / rot), 1, 6);
+      const start = 5 * 60 + ((i * 37) % 150);
+      let num = 100 + i * 12;
+      for (let k = 0; k < n; k++) {
+        [[AIR.hub, a.route, 0], [a.route, AIR.hub, blk + turn]].forEach(([dep, arr, off]) => {
+          num++;
+          const no = `${AIR.code}${num}`, key = `${day}:${no}`;
+          const std = d0 + (start + k * rot + off) * 60000, sta = std + blk * 60000;
+          const r = srand(key), pDelay = clamp(0.06 + (65 - rep) / 160, 0.02, 0.4);
+          const cancelled = r < 0.015;
+          const delayMin = !cancelled && r < pDelay ? 10 + Math.round(srand(key + 'd') * 50) : 0;
+          out.push({ no, key, acId: a.id, reg: a.reg, type: a.type, cls: a.cls, dep, arr, nm: a.routeNm || 0, std, sta, blk, delayMin, cancelled });
+        });
+      }
+    });
+    return out.sort((x, y) => x.std - y.std);
+  }
+  const SCHED = { day: null, list: [], sig: '' };
+  function schedule() {
+    const now = Date.now(), today = utcDay(now), yest = utcDay(now - 86400000);
+    const sig = AIR ? AIR.fleet.map((a) => a.id + (a.route || '')).join(',') + (AIR.rep | 0) : '';
+    if (SCHED.day !== today || SCHED.sig !== sig) { SCHED.day = today; SCHED.sig = sig; SCHED.list = schedForDay(yest).concat(schedForDay(today), schedForDay(utcDay(now + 86400000))); }
+    return SCHED.list;
+  }
+  function schedStatus(f, now) {
+    now = now || Date.now();
+    const mine = AIR && AIR.flown && AIR.flown[f.key];
+    if (mine) return { code: 'mine', ro: mine.ok ? '✓ Operat de tine' : '✗ Neterminat', en: mine.ok ? '✓ Flown by you' : '✗ Not completed', col: mine.ok ? '#4cff8f' : '#ff8a80' };
+    if (MISSION && MISSION.flightKey === f.key) return { code: 'you', ro: 'Zborul tău', en: 'Your flight', col: '#40c4ff' };
+    if (f.cancelled) return { code: 'cnl', ro: 'ANULAT', en: 'CANCELLED', col: '#ff5252' };
+    const etd = f.std + f.delayMin * 60000, eta = f.sta + f.delayMin * 60000;
+    if (now < etd - 40 * 60000) return f.delayMin ? { code: 'dly', ro: `ÎNTÂRZIAT ${hhmm(etd)}`, en: `DELAYED ${hhmm(etd)}`, col: '#ffb74d' } : { code: 'sch', ro: 'Programat', en: 'Scheduled', col: '#b0bec5' };
+    if (now < etd - 10 * 60000) return { code: 'brd', ro: 'Îmbarcare', en: 'Boarding', col: '#4cff8f' };
+    if (now < etd) return { code: 'fin', ro: 'Ultimul apel', en: 'Final call', col: '#ffd54f' };
+    if (now < eta) return { code: 'air', ro: 'În zbor', en: 'In flight', col: '#40c4ff' };
+    return { code: 'arr', ro: 'Aterizat', en: 'Landed', col: '#78909c' };
+  }
+  /** Poți zbura tu cursa dacă ești la sol pe aeroportul de plecare, între −45 și +60 min față de ora programată. */
+  function schedCanFly(f, here) {
+    const now = Date.now(), st = schedStatus(f, now).code;
+    if (st === 'cnl' || st === 'mine' || st === 'you') return false;
+    return !!(here && here.apt === f.dep && now > f.std - 45 * 60000 && now < f.std + f.delayMin * 60000 + 60 * 60000);
+  }
+  function flySchedFlight(f) {
+    if (MISSION && MISSION.state !== 'done') { ui.toast(L('Ai deja o misiune activă.', 'You already have an active mission.')); return; }
+    if (!sim.onGround()) { ui.toast(L('Trebuie să fii la sol, la poartă.', 'You must be on the ground at the gate.')); return; }
+    const p = fuelSync();
+    if (p.seats < 1) { ui.toast(L(`${p.name} nu poate lua pasageri. Alege un avion de linie.`, `The ${p.name} cannot carry passengers. Pick an airliner.`), 8000); return; }
+    const pax = Math.min(p.seats, Math.max(1, Math.round(p.seats * (0.62 + srand(f.key + 'p') * 0.36))));
+    const lf = pax / Math.max(1, p.seats);
+    const pay = Math.round((500 + f.nm * (p.seats > 40 ? 26 : 9) * (0.5 + lf)) * 1.35 * payMul() / 10) * 10;
+    const mins = Math.max(15, Math.round((f.sta + f.delayMin * 60000 - Date.now()) / 60000) + 20);
+    acceptMission({ id: rid(), type: 'sched', from: f.dep, to: f.arr, nm: f.nm, load: pax, isPax: true, pay, deadlineMin: mins,
+      flightNo: f.no, flightKey: f.key, std: f.std + f.delayMin * 60000, sta: f.sta + f.delayMin * 60000 });
+    ui.renderAirline && ui.renderAirline();
+  }
+  function departuresBoard() {
+    const wrap = el('div', { class: 'gcr-destcard' });
+    const now = Date.now();
+    const [lat, lon] = sim.lla(); const here = DB.loaded ? nearestAirports(lat, lon, 1, null, 0)[0] : null;
+    const hereApt = here && here.d < 4 * NM ? here : null;
+    const list = schedule().filter((f) => f.sta + f.delayMin * 60000 > now - 20 * 60000 && f.std < now + 8 * 3600000).slice(0, 10);
+    wrap.append(el('div', { style: 'display:flex;justify-content:space-between;align-items:center' },
+      el('b', {}, '🛫 ' + L('Plecări și sosiri', 'Departures & arrivals')), el('span', { class: 'gcr-muted', style: 'font-size:11px' }, `UTC ${hhmm(now)}`)));
+    if (!list.length) { wrap.append(el('div', { class: 'gcr-muted' }, L('Niciun zbor programat. Dă rute avioanelor din flotă și orarul se completează singur.', 'No flights scheduled. Give your aircraft routes and the timetable fills itself.'))); return wrap; }
+    const tb = el('div', { style: 'font:12px ui-monospace,Consolas,monospace;background:#05080d;border-radius:6px;padding:4px 6px;margin-top:4px' });
+    list.forEach((f) => {
+      const s = schedStatus(f, now), can = hereApt && schedCanFly(f, hereApt);
+      tb.append(el('div', { style: 'display:flex;gap:6px;align-items:center;padding:2px 0;border-bottom:1px solid #111a26' },
+        el('span', { style: 'width:42px;color:#ffd54f' }, hhmm(f.std)), el('span', { style: 'width:58px' }, f.no),
+        el('span', { style: 'flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis' }, `${f.dep}→${f.arr}`),
+        el('span', { style: `color:${s.col};font-size:11px` }, L(s.ro, s.en)),
+        can ? el('button', { class: 'gcr-btn sm ok', style: 'padding:2px 6px', title: L('Zboară tu această cursă', 'Fly this flight yourself'), onclick: () => flySchedFlight(f) }, L('Zbor-o', 'Fly it')) : null));
+    });
+    wrap.append(tb, el('div', { class: 'gcr-muted', style: 'font-size:11px;margin-top:4px' },
+      L('Zborurile se operează singure. Zboară tu o cursă de pe aeroportul de plecare (cu 45 min înainte până la 60 min după ora ei) pentru plată mare, bonus de punctualitate și reputație. Întârzierile scad când reputația crește.',
+        'Flights operate on their own. Fly one yourself from its departure airport (45 min before to 60 min after its time) for big pay, an on-time bonus and reputation. Delays drop as your reputation grows.')));
+    return wrap;
+  }
+
+  /* ---------- satisfacția pasagerilor ---------- */
+  const REVIEWS = {
+    5: [['Smoothest flight I have ever had. Will fly again!', 'Cel mai lin zbor din viața mea. Mai zbor cu ei!'], ['Perfect landing, the whole cabin clapped!', 'Aterizare perfectă, toată cabina a aplaudat!'], ['On time and super comfortable. 10/10.', 'La timp și foarte confortabil. 10/10.']],
+    4: [['Very nice flight, friendly captain.', 'Zbor foarte plăcut, comandant prietenos.'], ['Good trip, just a little bumpy at the end.', 'Drum bun, puțin agitat la final.'], ['Comfortable and almost on time.', 'Confortabil și aproape la timp.']],
+    3: [['It was OK. Nothing special.', 'A fost OK. Nimic deosebit.'], ['The landing was a bit firm.', 'Aterizarea a fost cam tare.'], ['We were late, but we got there.', 'Am întârziat, dar am ajuns.']],
+    2: [['My coffee ended up on my shirt during those turns.', 'Cafeaua mi-a ajuns pe cămașă în virajele alea.'], ['Hard landing, my back still hurts.', 'Aterizare dură, încă mă doare spatele.'], ['Way too late, I missed my meeting.', 'Mult prea târziu, am pierdut întâlnirea.']],
+    1: [['Never again. I thought we were going to crash!', 'Niciodată! Am crezut că ne prăbușim!'], ['The worst flight of my life.', 'Cel mai rău zbor din viața mea.']],
+  };
+  function satTick(v) {
+    const m = MISSION; if (!m || !m.isPax || m.state !== 'flying') return;
+    const now = performance.now(); const dt = m._satT ? Math.min(1, (now - m._satT) / 1000) : 0; m._satT = now;
+    if (m.sat == null) m.sat = 100;
+    if (sim.onGround() || !dt) return;
+    const bank = Math.abs(v.aroll || 0), g = v.loadFactor || 1, pitch = -(v.atilt || 0), vs = v.verticalSpeed || 0;
+    let d = 0;
+    if (bank > 30) { d += (bank - 30) * 0.06; m.satBank = 1; }
+    if (Math.abs(g - 1) > 0.35) { d += (Math.abs(g - 1) - 0.35) * 8; m.satG = 1; }
+    if (pitch > 20 || pitch < -10) { d += 0.4; m.satPitch = 1; }
+    if (vs < -3500 || vs > 4500) { d += 0.25; m.satVs = 1; }
+    m.sat = Math.max(0, m.sat - d * dt);
+  }
+  /** Scorul final al pasagerilor + bani + recenzie. Întoarce ajustarea plății. */
+  function paxScoring(m, landing, notes) {
+    if (!m.isPax) return 0;
+    const comfort = m.sat == null ? 90 : m.sat;
+    const land = landing ? landing.score : 60;
+    let punct = 100;
+    if (m.sta) { const late = (Date.now() - m.sta) / 60000; punct = late <= 15 ? 100 : clamp(100 - (late - 15) * 2, 0, 100); m.lateMin = Math.round(late); }
+    const sat = Math.round(clamp(comfort * 0.55 + land * 0.3 + punct * 0.15, 0, 100));
+    const stars = sat >= 90 ? 5 : sat >= 75 ? 4 : sat >= 55 ? 3 : sat >= 35 ? 2 : 1;
+    const pool = REVIEWS[stars]; let q = Math.floor(Math.random() * pool.length);
+    if (stars <= 3) { if (m.lateMin > 15) q = pool.length - 1; else if (land < 60) q = Math.min(1, pool.length - 1); else if (m.satBank || m.satG) q = 0; }
+    m.satPct = sat; m.stars = stars; m.review = pool[q];
+    let adj = Math.round(m.pay * ((sat - 70) / 100) * 0.4);
+    notes.push(L(`😊 Satisfacția pasagerilor: ${sat}% ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} (${adj >= 0 ? '+' : '−'}${money(Math.abs(adj)).replace('−', '')})`, `😊 Passenger satisfaction: ${sat}% ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)} (${adj >= 0 ? '+' : '−'}${money(Math.abs(adj)).replace('−', '')})`));
+    if (sat >= 90) { const tip = Math.round(m.load * (6 + Math.random() * 14)); adj += tip; notes.push(L(`💵 Bacșiș de la pasageri: ${money(tip)}`, `💵 Tips from passengers: ${money(tip)}`)); }
+    if (m.type === 'sched') {
+      const depLate = m.std && m.departedAt ? Math.round((m.departedAt - m.std) / 60000) : 0;
+      if (m.lateMin <= 15) { const b = Math.round(m.pay * 0.15); adj += b; notes.push(L(`⏱ ${m.flightNo} la timp: +${money(b)}`, `⏱ ${m.flightNo} on time: +${money(b)}`)); }
+      else notes.push(L(`⏱ ${m.flightNo} a sosit cu ${m.lateMin} min întârziere`, `⏱ ${m.flightNo} arrived ${m.lateMin} min late`));
+      if (depLate > 20) notes.push(L(`(plecare cu ${depLate} min întârziere)`, `(departed ${depLate} min late)`));
+    }
+    if (AIR) {
+      AIR.rep = clamp((AIR.rep == null ? 50 : AIR.rep) + (stars - 3) * (m.type === 'sched' ? 1.5 : 0.8), 0, 100);
+      AIR.reviews = [{ t: Date.now(), s: stars, q, f: m.from, a: m.to, n: m.flightNo || '' }].concat(AIR.reviews || []).slice(0, 12);
+      if (m.type === 'sched' && m.flightKey) { AIR.flown = AIR.flown || {}; AIR.flown[m.flightKey] = { ok: 1, s: stars }; pruneFlown(); }
+      saveAir();
+    }
+    if (stars >= 4 && land >= 70) setTimeout(() => applause(stars === 5 ? 4.5 : 3), 600);
+    return adj;
+  }
+  function pruneFlown() { if (!AIR || !AIR.flown) return; const lim = utcDay(Date.now() - 2 * 86400000); Object.keys(AIR.flown).forEach((k) => { if (k.slice(0, 10) < lim) delete AIR.flown[k]; }); }
+  function schedFailed(m) { if (AIR && m && m.type === 'sched' && m.flightKey) { AIR.flown = AIR.flown || {}; AIR.flown[m.flightKey] = { ok: 0 }; AIR.rep = clamp((AIR.rep || 50) - 3, 0, 100); pruneFlown(); saveAir(); } }
+  function reviewsCard() {
+    const r = (AIR && AIR.reviews) || []; if (!r.length) return null;
+    const avg = r.reduce((s, x) => s + x.s, 0) / r.length;
+    return el('div', { class: 'gcr-destcard' },
+      el('div', { style: 'display:flex;justify-content:space-between' }, el('b', {}, '💬 ' + L('Recenziile pasagerilor', 'Passenger reviews')), el('span', { style: 'color:#ffd54f' }, `${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))} ${avg.toFixed(1)}`)),
+      ...r.slice(0, 3).map((x) => { const t = (REVIEWS[x.s] || REVIEWS[3])[x.q] || REVIEWS[3][0]; return el('div', { style: 'margin-top:4px;font-size:12px' }, el('span', { style: 'color:#ffd54f' }, '★'.repeat(x.s) + ' '), `“${L(t[1], t[0])}”`, el('span', { class: 'gcr-muted' }, ` – ${x.n ? x.n + ' ' : ''}${x.f}→${x.a}`)); }),
+      el('div', { class: 'gcr-muted', style: 'font-size:11px;margin-top:4px' }, L('Zbor lin, aterizare bună și punctualitate = pasageri mulțumiți, bacșiș și reputație mai mare (deci venituri mai mari).', 'Smooth flying, a good landing and punctuality = happy passengers, tips and a higher reputation (so higher income).')));
+  }
+
+  /* ---------- anunțuri în cabină + aplauze + V1/Rotate ---------- */
+  function sayCabin(text) {
+    if (!settings.voice || settings.cabinAudio === false || !window.speechSynthesis) return;
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 0.98; u.pitch = 0.85; u.volume = 0.85; speechSynthesis.speak(u); } catch (e) { /* */ }
+  }
+  function cityName(apt) { const n = DB.loaded ? aptName(apt) : apt; return String(n).replace(/\b(International|Intl\.?|Airport|Aeroport(ul)?|Aéroport|Flughafen|Aeropuerto)\b/gi, '').replace(/\s+/g, ' ').trim() || apt; }
+  function cabinTick() {
+    const m = MISSION; if (!m || !m.isPax) return;
+    const al = AIR ? AIR.name : 'GeoFS Copilot';
+    if (m.state === 'ready' && !m.annW) {
+      m.annW = 1; saveMission();
+      const mins = Math.max(10, Math.round((m.nm / Math.max(100, acProfile().cruiseKt)) * 60 + 12));
+      sayCabin(`Ladies and gentlemen, good day, this is your captain speaking. Welcome aboard ${al}${m.flightNo ? ' flight ' + m.flightNo.split('').join(' ') : ''} to ${cityName(m.to)}. Our flight time today will be about ${mins} minutes. Please fasten your seatbelts and enjoy the flight.`);
+      return;
+    }
+    if (m.state !== 'flying' || sim.onGround()) return;
+    const [lat, lon] = sim.lla(); const d = DB.info.get(m.to); if (!d) return;
+    const dist = distM(lat, lon, d.lat, d.lon) / NM, flown = (Date.now() - (m.departedAt || Date.now())) / 60000;
+    if (!m.annC && flown > 4 && dist > 45 && Math.abs(sim.v().verticalSpeed || 0) < 400) { m.annC = 1; saveMission(); sayCabin('Ladies and gentlemen, we have reached our cruising altitude. The seatbelt sign has been switched off, but please keep your seatbelt fastened while seated.'); }
+    if (!m.annD && dist < Math.min(40, Math.max(12, m.nm * 0.4)) && flown > 3) { m.annD = 1; saveMission(); sayCabin(`Ladies and gentlemen, we have started our descent into ${cityName(m.to)}. Please return to your seats, fasten your seatbelts and make sure your tray tables are stowed.`); }
+  }
+  function cabinArrival(m) { if (m && m.isPax) setTimeout(() => sayCabin(`Ladies and gentlemen, welcome to ${cityName(m.to)}. Thank you for flying ${AIR ? AIR.name : 'with us'}, we hope to see you again soon.`), 7000); }
+  let AUDIOCTX = null;
+  function applause(sec) {
+    if (!settings.voice || settings.cabinAudio === false) return;
+    try {
+      AUDIOCTX = AUDIOCTX || new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = AUDIOCTX, sr = ctx.sampleRate, len = Math.floor(sr * sec);
+      const buf = ctx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let c = 0; c < sec * 60; c++) { // ~60 bătăi din palme pe secundă, de la mulți pasageri
+          const at = Math.floor(Math.random() * (len - sr * 0.05)), amp = 0.25 + Math.random() * 0.5, dec = 0.004 + Math.random() * 0.01;
+          for (let k = 0; k < sr * 0.04; k++) d[at + k] += (Math.random() * 2 - 1) * amp * Math.exp(-k / (sr * dec));
+        }
+        for (let i = 0; i < len; i++) { const t = i / len; d[i] *= Math.min(1, t * 8) * Math.min(1, (1 - t) * 3) * 0.35; }
+      }
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 0.6;
+      src.connect(f); f.connect(ctx.destination); src.start();
+    } catch (e) { /* */ }
+  }
+  const TOC = { v1: false, vr: false };
+  function takeoffCallouts(v) {
+    if (!sim.onGround()) { TOC.v1 = TOC.vr = false; return; }
+    const kias = v.kias || 0; if (kias < 30) { TOC.v1 = TOC.vr = false; return; }
+    const vr = vrSpeed(); if (vr < 80 || (sim.ac().definition && sim.ac().definition.mass < 6000)) return;
+    if (!TOC.v1 && kias >= vr - 6 && (v.verticalSpeed || 0) > -50) { TOC.v1 = true; say('V one', 2000); }
+    if (!TOC.vr && kias >= vr) { TOC.vr = true; say('Rotate', 2000); }
   }
 
   /* ---------------- Alianțe ---------------- */
